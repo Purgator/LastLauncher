@@ -16,7 +16,7 @@ ending the conversation — that's the whole point of the file.
 A one-page Android launcher (single Kotlin module, no third-party runtime
 deps) that predicts the user's next app from on-device usage patterns and
 puts three guesses under the thumb. Built conversationally over ~3 months
-(first commit 2026-07-11), currently at **v1.32.0**. Owner tests
+(first commit 2026-07-11), currently at **v1.33.0**. Owner tests
 on a **Pixel 8 Pro, English system language** — no emulator/device available
 in the dev environment, so verification is always compile + unit tests +
 lint + reasoning, with real-device confirmation coming back from the owner
@@ -339,7 +339,7 @@ in a later message.
   shows once precise location is granted (location services must be ON too),
   and that `bt:` tokens appear in Insights' "trigger" line on a connect.
 
-## Current state (as of v1.32.0)
+## Current state (as of v1.33.0)
 
 - **Toolchain**: JDK 25 (Temurin, `C:/dev/tools/jdk-25`, user `JAVA_HOME`) /
   Gradle 9.5.1 / AGP 8.13.2 / Kotlin 2.2.21. App still targets Java 17
@@ -425,6 +425,26 @@ in a later message.
   out as a normal release (1.31.0 has no switch to opt in with); **from the next
   one on, releases are published `--prerelease` and promoted on the owner's
   word** — see the recipe in `CLAUDE.md`. Owner must turn the switch on once.
+
+- **v1.33.0 (2026-11-30): drawn gestures**, owner's ask ("like Vivaldi's mouse
+  gestures"). A shape = its sequence of strokes in four directions
+  (`gesture/DrawnGestures`, pure, 13 tests); size and position are ignored, which
+  is what makes a sloppy drawing land on the intended shape. Four directions, not
+  eight: diagonals were left out on purpose (a thumb is not a mouse) — add them
+  only if the owner asks. Trail overlay `ui/GestureTrailView` (current stroke
+  lit, caption naming the action). Settings → Gestures: recorder pad that answers
+  with the clean shape, then the usual action picker; per-shape change action /
+  redraw / delete. **Coexistence** (the owner uses 4 drawers on the swipe slots):
+  `gesture_mode` = both (default) / swipes / drawn — see the contract in
+  `CLAUDE.md`. In `both` a swipe stays a swipe until the path turns into the
+  start of a defined shape; a drawer already following the finger then closes.
+  Either set of bindings survives any mode change (separate keys, both backed
+  up). **Unverified on-device, all of it**: the recognizer thresholds (12 dp
+  hops, 40 dp minimum stroke) on a real thumb, the feel of a drawer starting to
+  slide out then closing when a `→ ↓` shape turns (the owner's exact setup — if
+  it is annoying, the fix is shapes that start with a vertical stroke, or the
+  drawn-only mode), and the recorder dialog's layout. Shapes start on empty home
+  only — not on the agenda, the trio or an open drawer.
 
 ## Environment quick facts (full detail in `CLAUDE.md`)
 

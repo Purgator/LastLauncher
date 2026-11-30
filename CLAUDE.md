@@ -119,6 +119,8 @@ perfect per-commit compilability impractical — prioritize a readable history.
 | `calendar/AgendaView.kt` | The home agenda stream: terminal-style event lines under the status line, capped-height vertical scroll, tap-to-unfold (location → maps, open-in-calendar), long-press → calendar app. Forwards horizontal/multi-finger/dead-vertical swipes to the host. |
 | `ui/WheelDrawer.kt` | Custom view: the arc/wheel edge drawer. Angular layout, roll/fling physics, swipe-to-close, drag & drop target. Feel constants in its companion. |
 | `ui/SparkleView.kt` | Canvas particle overlay: firework powder around the finger during the suggestion swipe. Self-stopping frame loop — animates only while particles are alive. |
+| `gesture/DrawnGestures.kt` | Hand-drawn gestures, pure + unit-tested: a recorded path → strokes in 4 directions (`recognize`: 12 dp hops vote, strokes < 40 dp dropped and their neighbours merged, near-diagonals stick to the current stroke), the shape's code (`DR`), storage (`CODE=binding` lines in `drawn_gestures`, bindings are `GestureBinding`s), prefix test, drawer side, the clean polyline shown as the recorder's proposal. Also the three `gesture_mode` values. |
+| `ui/GestureTrailView.kt` | Records the finger and paints the trail (faint path, current stroke lit, caption pill). Passive root-level overlay on the home (fed by MainActivity), `interactive` drawing pad in the settings recorder. Redraws only on touch moves. |
 | `ui/StatusLine.kt` | Pure formatter for the terminal status line (unit-tested) + next-alarm reconciliation helpers; MainActivity adds per-token ClickableSpans. |
 | `ui/HomeColumn.kt` | The home content column (a LinearLayout) with one extra rule: if the weighted middle area comes out shorter than the trio needs (keyboard up), the agenda gets a tighter height budget (≥ 2 lines) and the column re-measures — inside one measure pass, no second frame. |
 | `ui/AppAdapter.kt`, `ui/AppPickerDialog.kt` | Results list rows; icon-row dialogs used for all menus/pickers. |
@@ -285,6 +287,23 @@ dispatchDraw and the results panel uses `clipToOutline` — keep both.
   score × hour concentration, computed BEFORE the 12-cut so a "due at this
   hour" app at plain rank 13 reaches the first swipe. Fillers (favorites,
   defaults) come after. The Backtester mirrors both this and satiation.
+- Drawn gestures (`gesture_mode`, default `both`; MainActivity "drawn gestures"
+  block) ride the ROOT touch listener — the same stream as the swipes, so they
+  start on empty home only, one finger, outside the suggestion band. `both`: a
+  touch stays a classic swipe until its path has TURNED (≥ 2 strokes) and those
+  strokes begin one of the user's shapes; then it is "engaged" — a drawer that
+  was tracking the finger closes, no drawer arms, and the touch never falls back
+  to a swipe, matched or not. A one-stroke shape therefore never fires in `both`
+  (settings say so). With no shape defined, `both` is byte-for-byte the old
+  behavior. `drawn`: every path is a shape, the four swipe slots, edge pulls and
+  hints are off, a lone stroke needs 90 dp, and an unbound lone stroke still
+  reaches `handleSwipe` (built-in up = all apps / down = notifications, and the
+  close-direction swipe that closes an open drawer — keep that). `swipes`: inert.
+  The mode is only a switch: swipe slots and shapes live under separate keys and
+  no code path may clear one when the other is selected. More than 6 strokes =
+  scribble = cancel. Shapes match by exact code; the caption shows the action
+  (accent edge = releasing runs it), `…` while it can still become one, `✕` when
+  it can't.
 - Hints, spotlight and ticker all yield to drawers/search and stop on pause.
 
 ## Testing
