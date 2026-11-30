@@ -46,6 +46,33 @@ android {
         targetCompatibility = JavaVersion.VERSION_17
     }
 
+    // APK diet, nothing the app uses is touched:
+    // - the app speaks English and French only, so the ~80 other translations that
+    //   AndroidX/Material bundle for their own few strings are dead weight in
+    //   resources.arsc (it was 45 % of the APK). ADDING A LANGUAGE: add it here too,
+    //   or its library strings silently fall back to English.
+    // - Kotlin's .kotlin_builtins / tooling metadata only serve kotlin-reflect and
+    //   build tools (neither is used); the coroutines debug probe and the per-library
+    //   .version stamps only serve Android Studio's inspectors.
+    // - the dependency list block is read by Google Play only; releases ship on GitHub.
+    androidResources {
+        localeFilters += listOf("en", "fr")
+    }
+    packaging {
+        resources {
+            excludes += setOf(
+                "**/*.kotlin_builtins",
+                "kotlin-tooling-metadata.json",
+                "DebugProbesKt.bin",
+                "META-INF/*.version",
+            )
+        }
+    }
+    dependenciesInfo {
+        includeInApk = false
+        includeInBundle = false
+    }
+
     buildFeatures {
         viewBinding = true
         buildConfig = true

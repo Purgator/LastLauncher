@@ -16,7 +16,7 @@ ending the conversation — that's the whole point of the file.
 A one-page Android launcher (single Kotlin module, no third-party runtime
 deps) that predicts the user's next app from on-device usage patterns and
 puts three guesses under the thumb. Built conversationally over ~3 months
-(first commit 2026-07-11), currently at **v1.33.0**. Owner tests
+(first commit 2026-07-11), currently at **v1.33.1**. Owner tests
 on a **Pixel 8 Pro, English system language** — no emulator/device available
 in the dev environment, so verification is always compile + unit tests +
 lint + reasoning, with real-device confirmation coming back from the owner
@@ -339,16 +339,23 @@ in a later message.
   shows once precise location is granted (location services must be ON too),
   and that `bt:` tokens appear in Insights' "trigger" line on a connect.
 
-## Current state (as of v1.33.0)
+## Current state (as of v1.33.1)
 
 - **Toolchain**: JDK 25 (Temurin, `C:/dev/tools/jdk-25`, user `JAVA_HOME`) /
   Gradle 9.5.1 / AGP 8.13.2 / Kotlin 2.2.21. App still targets Java 17
   bytecode. Do not bump Gradle past 9.5.x or Kotlin past 2.2.x without also
   moving AGP — see `CLAUDE.md` for exactly why both ceilings exist.
-- **APK size**: at the ~2 MB ceiling (rule #1 in `CLAUDE.md`: no third-party
-  runtime deps, by design). Size-audit before adding anything non-trivial.
-  v1.22.0's release APK is 2,016,776 bytes — just over 2 MB now; watch this
-  closely on the next feature.
+- **APK size**: 1,638,226 bytes at v1.33.1 (was 2,072,004 at v1.33.0), back
+  under the 2 MB ceiling (rule #1 in `CLAUDE.md`: no third-party runtime deps,
+  by design). The 21 % came from packaging only (`app/build.gradle.kts`, "APK
+  diet" comment): `localeFilters` en + fr dropped the ~80 other translations
+  AndroidX/Material ship for their own strings (resources.arsc 931 → 527 KB),
+  plus Kotlin builtins / inspector stamps / the Play dependency block.
+  classes.dex and the R8 mapping are byte-identical to v1.33.0, same resource
+  files, same densities, same signing certificate. **A third app language must
+  be added to `localeFilters` too.** What is left is ~740 KB of dex (mostly
+  Material + AppCompat) and the arsc; going further means dropping or replacing
+  a library — a real change, not a packaging one.
 - **Prediction engine**: Tier 0 of the roadmap is shipped and self-grading in
   Settings → Insights (live hit-rate + backtest scoreboard vs. frequency/
   recency baselines). Tier 2 priorities were re-ordered based on real-data

@@ -21,7 +21,9 @@ before touching code.
 4. **Locale-safe formatting.** The owner is French (device language English, may
    change): always `"%…".format(Locale.US, …)` when code parses/trims the result,
    and add translations to `values-fr/strings.xml` for every new string — the app
-   must stay fully usable in both English and French.
+   must stay fully usable in both English and French. The release APK only
+   packages `en` + `fr` library strings (`localeFilters` in `app/build.gradle.kts`):
+   a third language must be added there as well.
 5. **Battery is a feature.** No polling, no wakelocks, no continuous animations that
    run while the screen is idle unless the user explicitly asked (gesture hints are
    the sanctioned exception, and they stop on pause/search). Prefer static styling
