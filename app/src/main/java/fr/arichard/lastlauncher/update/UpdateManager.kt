@@ -4,6 +4,7 @@ import android.content.Context
 import android.net.ConnectivityManager
 import android.util.Log
 import fr.arichard.lastlauncher.settings.Prefs
+import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
 import java.net.HttpURLConnection
@@ -11,6 +12,10 @@ import java.net.URL
 
 /**
  * Self-updater backed by GitHub Releases.
+ *
+ * Two channels: by default only releases promoted to stable are offered; with the
+ * early-versions opt-in ([Prefs.betaUpdates]) every release is, GitHub pre-releases
+ * included — how a build is tried on the owner's phone before everyone gets it.
  *
  * Once a day it fetches the latest-release metadata; when a newer version exists it
  * downloads the APK in the background (unmetered networks only) and the home screen
@@ -20,8 +25,13 @@ import java.net.URL
 object UpdateManager {
 
     private const val TAG = "UpdateManager"
-    private const val API_URL =
-        "https://api.github.com/repos/Purgator/LastLauncher/releases/latest"
+    private const val RELEASES_URL = "https://api.github.com/repos/Purgator/LastLauncher/releases"
+
+    /** Stable channel: GitHub's "latest" never points at a pre-release or a draft. */
+    private const val STABLE_URL = "$RELEASES_URL/latest"
+
+    /** Early channel: every recent release, pre-releases included. */
+    private const val BETA_URL = "$RELEASES_URL?per_page=20"
     private const val ASSET_NAME = "LastLauncher.apk"
     private const val FILE_PREFIX = "LastLauncher-v"
     private const val MAX_APK_BYTES = 30L * 1024 * 1024
@@ -79,11 +89,12 @@ object UpdateManager {
     fun check(context: Context, allowDownload: Boolean): Result {
         val appContext = context.applicationContext
         return try {
-            val json = JSONObject(httpGet(API_URL))
-
-            val remote = json.getString("tag_name").removePrefix("v").trim()
             val current = currentVersion(appContext)
             cleanupOldApks(appContext, current)
+            val json = fetchRelease(Prefs(appContext).betaUpdates)
+                ?: return Result(Status.UP_TO_DATE, current)
+
+            val remote = json.getString("tag_name").removePrefix("v").trim()
             if (!isNewer(remote, current)) return Result(Status.UP_TO_DATE, current)
 
             var assetUrl: String? = null
@@ -117,6 +128,42 @@ object UpdateManager {
         }
     }
 
+    private fun fetchRelease(beta: Boolean): JSONObject? {
+        if (!beta) return JSONObject(httpGet(STABLE_URL))
+        val releases = JSONArray(httpGet(BETA_URL))
+        val all = (0 until releases.length()).map { releases.getJSONObject(it) }
+        val index = newestIndex(all.map { it.optString("tag_name") }, all.map { it.optBoolean("draft") })
+        return all.getOrNull(index)
+    }
+
+    /**
+     * Index of the highest-versioned published release of a GitHub release list,
+     * pre-releases included; -1 when there is none. [tags] and [drafts] run in
+     * parallel; drafts and untagged entries are skipped.
+     */
+    internal fun newestIndex(tags: List<String>, drafts: List<Boolean>): Int {
+        var best = -1
+        for (i in tags.indices) {
+            if (tags[i].isEmpty() || drafts.getOrElse(i) { false }) continue
+            if (best < 0 || compareVersions(tags[i], tags[best]) > 0) best = i
+        }
+        return best
+    }
+
+    /**
+     * Forgets everything learnt from the previous channel: an early build already
+     * downloaded must not be offered once the user is back on stable, and the next
+     * home resume should check the new channel right away. Call from a background thread.
+     */
+    @Synchronized
+    fun onChannelChanged(context: Context) {
+        val appContext = context.applicationContext
+        File(appContext.cacheDir, "updates").listFiles()?.forEach { it.delete() }
+        val prefs = Prefs(appContext)
+        prefs.updateDeferred = false
+        prefs.lastUpdateCheck = 0
+    }
+
     /** Starts installing the downloaded update APK for [version]. */
     fun install(context: Context, version: String) {
         ApkInstaller.install(context, apkFile(context, version))
@@ -128,8 +175,11 @@ object UpdateManager {
 
     /** Numeric dotted-version comparison: 1.10 > 1.9. Non-numeric parts count as 0. */
     internal fun compareVersions(a: String, b: String): Int {
-        val x = a.split('.').map { it.filter(Char::isDigit).toIntOrNull() ?: 0 }
-        val y = b.split('.').map { it.filter(Char::isDigit).toIntOrNull() ?: 0 }
+        // First digit run only: "7-rc1" is 7, not the digit-concatenation 71.
+        fun segment(s: String) =
+            s.dropWhile { !it.isDigit() }.takeWhile { it.isDigit() }.toIntOrNull() ?: 0
+        val x = a.split('.').map(::segment)
+        val y = b.split('.').map(::segment)
         for (i in 0 until maxOf(x.size, y.size)) {
             val cmp = x.getOrElse(i) { 0 }.compareTo(y.getOrElse(i) { 0 })
             if (cmp != 0) return cmp

@@ -788,6 +788,12 @@ class SettingsActivity : AppCompatActivity(),
                     .show()
                 true
             }
+            findPreference<Preference>(Prefs.KEY_BETA_UPDATES)?.setOnPreferenceChangeListener { _, _ ->
+                // Whatever the other channel had found or downloaded no longer applies.
+                val appContext = requireContext().applicationContext
+                executor.execute { UpdateManager.onChannelChanged(appContext) }
+                true
+            }
             findPreference<Preference>("check_now")?.setOnPreferenceClickListener { pref ->
                 checkForUpdatesNow(pref)
                 true

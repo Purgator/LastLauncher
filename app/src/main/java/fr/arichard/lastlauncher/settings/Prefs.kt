@@ -50,6 +50,8 @@ class Prefs(context: Context) {
     val dim: Int get() = sp.getInt(KEY_DIM, 25)
 
     val autoUpdate: Boolean get() = sp.getBoolean(KEY_AUTO_UPDATE, true)
+    /** Early versions: also take GitHub pre-releases (see UpdateManager). */
+    val betaUpdates: Boolean get() = sp.getBoolean(KEY_BETA_UPDATES, false)
     var lastUpdateCheck: Long
         get() = sp.getLong(KEY_LAST_UPDATE_CHECK, 0)
         set(value) = sp.edit().putLong(KEY_LAST_UPDATE_CHECK, value).apply()
@@ -447,6 +449,7 @@ class Prefs(context: Context) {
         const val KEY_ACCENT = "accent"
         const val KEY_DIM = "dim"
         const val KEY_AUTO_UPDATE = "auto_update"
+        const val KEY_BETA_UPDATES = "beta_updates"
         const val KEY_LAST_UPDATE_CHECK = "last_update_check"
         const val KEY_UPDATE_DEFERRED = "update_deferred"
         const val KEY_HIDDEN_APPS = "hidden_apps"

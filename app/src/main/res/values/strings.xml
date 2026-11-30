@@ -332,6 +332,8 @@
     <string name="cat_updates">Updates</string>
     <string name="pref_auto_update">Automatic updates</string>
     <string name="pref_auto_update_summary">Check GitHub once a day and download new versions on Wi-Fi</string>
+    <string name="pref_beta_updates">Early versions</string>
+    <string name="pref_beta_updates_summary">Get every new version as soon as it is built, before it is confirmed stable. Expect the occasional bug.</string>
     <string name="pref_check_now">Check for updates now</string>
     <string name="update_up_to_date">You are up to date (v%1$s)</string>
     <string name="update_found">Version %1$s available — installing…</string>
