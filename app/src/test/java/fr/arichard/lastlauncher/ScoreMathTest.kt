@@ -107,6 +107,14 @@ class ScoreMathTest {
         // Families never cross, and leaving Wi-Fi is not joining it.
         assertEquals(1.0, score(rowCtx = "bt:aaa", activeEvent = "wifi:aaa"), 1e-9)
         assertEquals(1.0, score(rowCtx = "bt_connected", activeEvent = "wifi_joined"), 1e-9)
+        // Disconnections are their own family: per device, generic on either side
+        // still matches, and leaving a device never reads as connecting to it.
+        assertEquals(hit, score(rowCtx = "btoff:aaa", activeEvent = "btoff:aaa"), 1e-9)
+        assertEquals(hit, score(rowCtx = "bt_disconnected", activeEvent = "btoff:aaa"), 1e-9)
+        assertEquals(hit, score(rowCtx = "btoff:aaa", activeEvent = "bt_disconnected"), 1e-9)
+        assertEquals(1.0, score(rowCtx = "btoff:aaa", activeEvent = "btoff:bbb"), 1e-9)
+        assertEquals(1.0, score(rowCtx = "btoff:aaa", activeEvent = "bt:aaa"), 1e-9)
+        assertEquals(1.0, score(rowCtx = "bt_disconnected", activeEvent = "bt_connected"), 1e-9)
         assertEquals(1.0, score(rowCtx = "wifi_left", activeEvent = "wifi:home"), 1e-9)
         assertEquals(1.0, score(rowCtx = "wifi_left", activeEvent = "wifi_joined"), 1e-9)
     }

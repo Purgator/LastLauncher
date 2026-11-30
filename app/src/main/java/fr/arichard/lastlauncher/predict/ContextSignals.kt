@@ -1,5 +1,6 @@
 package fr.arichard.lastlauncher.predict
 
+import android.bluetooth.BluetoothAdapter
 import android.bluetooth.BluetoothDevice
 import android.content.BroadcastReceiver
 import android.content.Context
@@ -17,6 +18,7 @@ import android.util.Log
 object ContextSignals {
 
     const val EVENT_BT_CONNECTED = "bt_connected"
+    const val EVENT_BT_DISCONNECTED = "bt_disconnected"
     const val EVENT_HEADSET_PLUGGED = "headset_plugged"
     const val EVENT_POWER_CONNECTED = "power_connected"
     const val EVENT_WIFI_ON = "wifi_joined"
@@ -62,7 +64,24 @@ object ContextSignals {
         val receiver = object : BroadcastReceiver() {
             override fun onReceive(ctx: Context, intent: Intent) {
                 when (intent.action) {
-                    BluetoothDevice.ACTION_ACL_CONNECTED -> recordEvent(btConnectEvent(ctx, intent))
+                    BluetoothDevice.ACTION_ACL_CONNECTED ->
+                        recordEvent(btEvent(ctx, intent, BT_PREFIX, EVENT_BT_CONNECTED))
+                    // "Left the car / took the headphones off" is context too, and
+                    // per device like the connection is.
+                    BluetoothDevice.ACTION_ACL_DISCONNECTED ->
+                        recordEventGuarded(btEvent(ctx, intent, BT_OFF_PREFIX, EVENT_BT_DISCONNECTED))
+                    BluetoothAdapter.ACTION_STATE_CHANGED -> {
+                        // Bluetooth switched off altogether. A device dropped by that
+                        // switch has just reported itself: keep its finer token.
+                        val off = intent.getIntExtra(BluetoothAdapter.EXTRA_STATE, -1) ==
+                            BluetoothAdapter.STATE_OFF
+                        val active = activeEvent()
+                        if (off && !isInitialStickyBroadcast &&
+                            active?.startsWith(BT_OFF_PREFIX) != true
+                        ) {
+                            recordEventGuarded(EVENT_BT_DISCONNECTED)
+                        }
+                    }
                     Intent.ACTION_POWER_CONNECTED -> recordEvent(EVENT_POWER_CONNECTED)
                     Intent.ACTION_HEADSET_PLUG -> {
                         // 1 = plugged; the sticky initial broadcast is ignored on register
@@ -76,6 +95,8 @@ object ContextSignals {
         }
         val filter = IntentFilter().apply {
             addAction(BluetoothDevice.ACTION_ACL_CONNECTED)
+            addAction(BluetoothDevice.ACTION_ACL_DISCONNECTED)
+            addAction(BluetoothAdapter.ACTION_STATE_CHANGED)
             addAction(Intent.ACTION_POWER_CONNECTED)
             addAction(Intent.ACTION_HEADSET_PLUG)
         }
@@ -90,13 +111,14 @@ object ContextSignals {
     }
 
     /**
-     * The event for a Bluetooth connection: "bt:<hash>" of the device's address,
-     * so the car and the headphones (and a watch that keeps reconnecting) are
-     * three different triggers. Same salted hash as the Wi-Fi place token — the
-     * address itself is never stored. Falls back to the generic event when the
-     * broadcast carries no device.
+     * The event for a Bluetooth connection or disconnection: [prefix] + hash of
+     * the device's address ("bt:<hash>" / "btoff:<hash>"), so the car and the
+     * headphones (and a watch that keeps reconnecting) are three different
+     * triggers. Same salted hash as the Wi-Fi place token — the address itself
+     * is never stored. Falls back to the [generic] event when the broadcast
+     * carries no device.
      */
-    private fun btConnectEvent(ctx: Context, intent: Intent): String {
+    private fun btEvent(ctx: Context, intent: Intent, prefix: String, generic: String): String {
         val address = try {
             androidx.core.content.IntentCompat.getParcelableExtra(
                 intent, BluetoothDevice.EXTRA_DEVICE, BluetoothDevice::class.java
@@ -104,12 +126,13 @@ object ContextSignals {
         } catch (e: Exception) {
             null
         }
-        if (address.isNullOrEmpty()) return EVENT_BT_CONNECTED
+        if (address.isNullOrEmpty()) return generic
         val salt = fr.arichard.lastlauncher.settings.Prefs(ctx.applicationContext).ssidSalt
-        return BT_PREFIX + sha256Prefix(salt + address)
+        return prefix + sha256Prefix(salt + address)
     }
 
     const val BT_PREFIX = "bt:"
+    const val BT_OFF_PREFIX = "btoff:"
     const val WIFI_PREFIX = "wifi:"
 
     /**

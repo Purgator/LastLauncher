@@ -166,5 +166,6 @@ object ScoreMath {
     private val TRIGGER_FAMILIES = listOf(
         ContextSignals.EVENT_WIFI_ON to ContextSignals.WIFI_PREFIX,
         ContextSignals.EVENT_BT_CONNECTED to ContextSignals.BT_PREFIX,
+        ContextSignals.EVENT_BT_DISCONNECTED to ContextSignals.BT_OFF_PREFIX,
     )
 }

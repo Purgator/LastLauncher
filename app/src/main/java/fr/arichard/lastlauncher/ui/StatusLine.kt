@@ -155,8 +155,10 @@ object StatusLine {
     internal fun contextLabel(event: String): String = when {
         event.startsWith("wifi:") -> "wifi"
         event.startsWith("bt:") -> "bt"
+        event.startsWith("btoff:") -> "nobt"
         else -> when (event) {
             "bt_connected" -> "bt"
+            "bt_disconnected" -> "nobt"
             "headset_plugged" -> "jack"
             "power_connected" -> "chg"
             "wifi_joined" -> "wifi"
