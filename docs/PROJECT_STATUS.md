@@ -16,7 +16,7 @@ ending the conversation — that's the whole point of the file.
 A one-page Android launcher (single Kotlin module, no third-party runtime
 deps) that predicts the user's next app from on-device usage patterns and
 puts three guesses under the thumb. Built conversationally over ~3 months
-(first commit 2026-07-11), currently at **v1.29.0**. Owner tests
+(first commit 2026-07-11), currently at **v1.32.0**. Owner tests
 on a **Pixel 8 Pro, English system language** — no emulator/device available
 in the dev environment, so verification is always compile + unit tests +
 lint + reasoning, with real-device confirmation coming back from the owner
@@ -339,7 +339,7 @@ in a later message.
   shows once precise location is granted (location services must be ON too),
   and that `bt:` tokens appear in Insights' "trigger" line on a connect.
 
-## Current state (as of v1.29.0)
+## Current state (as of v1.32.0)
 
 - **Toolchain**: JDK 25 (Temurin, `C:/dev/tools/jdk-25`, user `JAVA_HOME`) /
   Gradle 9.5.1 / AGP 8.13.2 / Kotlin 2.2.21. App still targets Java 17
@@ -392,7 +392,7 @@ in a later message.
   the "Hours it stays" setting. Removed; the spotlight now only expires by
   time. If rotation still looks off after this, re-open the v1.17.0 note.
 
-- **Never-suggested apps (1.30.0, unreleased until the evening window):** per-app
+- **Never-suggested apps (1.30.0):** per-app
   "Never suggest" in the long-press menu + Settings → Suggestions list
   (`Prefs.noTrioApps`, backed up). Filtered in `MainActivity.visibleSuggestionPool`
   only — the engine still learns from the app, search/lists are untouched, and it
@@ -404,6 +404,27 @@ in a later message.
   after an update, listing every unseen version; fresh installs see nothing;
   baseline 1.29.0 so 1.30.0 is covered on the first run. Toggle + history in
   Settings → Updates. Not device-tested.
+
+- **v1.32.0 (2026-11-30), four owner asks.** **(1) "No mention of the penalty for
+  trio apps when another app is launched; maybe it doesn't work."** It worked,
+  but only after a swipe, within 8 s, for the first trio — and Insights showed
+  one weight line and a count. The blanket version (penalise on any all-apps /
+  drawer launch) was replayed on the 2026-10-21 export and is negative at every
+  weight (`docs/BRAIN_IDEAS.md`, 2026-11-30 table) → **not shipped, owner to
+  decide**. Shipped: every page swiped to is penalised too (`swipedTrios`),
+  window 8 → 15 s, and Insights gained a "Corrections in effect" block (how it
+  works + per-app points off) and a `⊖` mark in the ranking. **(2) Remove-by-
+  drag failing "at the edge":** a finger over the status / navigation bar is
+  over another window, so the drop reaches nobody; DRAG_ENDED now treats a
+  refused, never-delivered drop that left through a remove zone as the remove.
+  Diagnosis by reasoning, **unverified on-device**. **(3) Bluetooth-off
+  trigger:** `btoff:<hash>` per device on ACL disconnect, generic
+  `bt_disconnected` when Bluetooth is switched off; own trigger family.
+  **(4) Dev updates like Upupup:** `beta_updates` switch (Settings → Updates →
+  Early versions) reads all releases, pre-releases included. 1.32.0 itself went
+  out as a normal release (1.31.0 has no switch to opt in with); **from the next
+  one on, releases are published `--prerelease` and promoted on the owner's
+  word** — see the recipe in `CLAUDE.md`. Owner must turn the switch on once.
 
 ## Environment quick facts (full detail in `CLAUDE.md`)
 

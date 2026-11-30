@@ -80,10 +80,19 @@ grep -c 'severity="Error"' app/build/reports/lint-results-debug.xml
 3. Copy APK: `cp app/build/outputs/apk/release/app-release.apk LastLauncher.apk`
    — the asset **must** be named `LastLauncher.apk` and the tag `vX.Y.Z`
    (the in-app updater matches both; tag must equal versionName).
-4. `gh release create vX.Y.Z LastLauncher.apk --title "..." --notes-file <file>`
+4. `gh release create vX.Y.Z LastLauncher.apk --title "..." --notes-file <file> --prerelease`
    — write notes to a temp file first: inline `--notes` with backticks gets eaten
    by bash command substitution. Then `rm LastLauncher.apk` (it's gitignored).
-5. Verify: `gh release view vX.Y.Z --json tagName,assets`.
+   **Always `--prerelease`** (since 1.32.0): it only reaches installs with
+   Settings → Updates → *Early versions* on — the owner's phone — so a build is
+   tried there before everyone gets it.
+5. Verify: `gh release view vX.Y.Z --json tagName,assets,isPrerelease`.
+
+**Promote to stable** (only when the owner says a version is good):
+`gh release edit vX.Y.Z --prerelease=false --latest` — nothing to rebuild; stable
+installs take it at their next daily check. To pull a bad stable release back:
+`gh release edit vX.Y.Z --prerelease` (GitHub's "latest" falls back to the previous
+stable one).
 
 Commit style: gitmoji first (`✨ 🐛 💄 📝 🔖 ✅ 🚨 🌐`), imperative subject, body
 explains the why. Group commits by feature; shared files (MainActivity) make
@@ -101,7 +110,7 @@ perfect per-commit compilability impractical — prioritize a readable history.
 | `predict/Satiation.kt` | `SatiationTracker` (pure, unit-tested): per-app repeat rate = launches followed by the same app 45 min–12 h later (rebounds inside the crush window stay open, < 5 s reinforcement rows skipped). Rate ≤ 0.2 over ≥ 10 settled launches → ×0.25 while 45 min < elapsed < 12 h. Fed by the engine's scan and by the backtester's fold; damps the history score only, never notification/boost terms. |
 | `predict/UsageDb.kt` | SQLite log of launches + misses (corrected-trio rows), both context-stamped; schema 3 adds a `state` column (ambient snapshot). Bounded: rows older than `RETENTION_DAYS` (= the 60-day scoring horizon) are pruned, count belts at 5000 / 1500 on top, `VACUUM` once ≥ 64 pages are free; housekeeping runs on first open per process and every 200 inserts, and sweeps uninstalled packages (skipped if > 10 read as absent). The engine keeps the window's rows in memory (loaded once per process, appended on insert, dropped by any delete) — scoring never re-reads disk; the scoring projection skips `state`. Never leaves the device unless the user exports. |
 | `predict/AmbientState.kt` | Per-row *state* snapshot (`dnd=…,chg=…,alarm=…,wifi=…,bt=…`), read with cheap binder calls on the predict executor at log time — DND filter, charging, minutes to the next alarm (<24 h), Wi-Fi transport, BT audio connected. **Collected for the brain export only; scoring ignores it** until a backtest earns a state a weight (the "bedtime app" question — see `docs/BRAIN_IDEAS.md` 2026-10-14 section). Pure format/parse is unit-tested. |
-| `predict/ContextSignals.kt` | Trigger events (5-minute window): Bluetooth/headset/charger receivers, Wi-Fi join/leave + connectivity lost/regained (NetworkCallbacks), "started moving" via the one-shot significant-motion sensor (never the raw accelerometer — battery). With `ssid_signal` + fine location, a join records `wifi:<sha256(salt+ssid)[:12]>` — salt is a per-install random UUID, so tokens are opaque and app-only. The system hides the SSID from a non-foreground app, so a join seen with the screen off lands as generic `wifi_joined`; `refineWifiJoin` (called by the engine on its executor before every `activeEvent` read) upgrades it once the home screen shows. `currentSsid` without callback caps reads `WifiManager.connectionInfo` — the synchronous `getNetworkCapabilities()` always redacts the name on 12+. A Bluetooth connection records `bt:<sha256(salt+address)[:12]>` per device (generic `bt_connected` only when the broadcast has no device). Matching is `ScoreMath.triggerMatches`: identical tokens, or — inside the Wi-Fi-join / BT-connect family — a generic token on either side; two different specific tokens miss. Keep that generic fallback: legacy and name-unreadable rows depend on it. `currentSsid` needs ACCESS_WIFI_STATE + fine location, and fine location must be REQUESTED TOGETHER WITH coarse (12+ drops a FINE-only request silently). AmbientState's wifi/bt are on/off, unscored. |
+| `predict/ContextSignals.kt` | Trigger events (5-minute window): Bluetooth/headset/charger receivers, Wi-Fi join/leave + connectivity lost/regained (NetworkCallbacks), "started moving" via the one-shot significant-motion sensor (never the raw accelerometer — battery). With `ssid_signal` + fine location, a join records `wifi:<sha256(salt+ssid)[:12]>` — salt is a per-install random UUID, so tokens are opaque and app-only. The system hides the SSID from a non-foreground app, so a join seen with the screen off lands as generic `wifi_joined`; `refineWifiJoin` (called by the engine on its executor before every `activeEvent` read) upgrades it once the home screen shows. `currentSsid` without callback caps reads `WifiManager.connectionInfo` — the synchronous `getNetworkCapabilities()` always redacts the name on 12+. A Bluetooth connection records `bt:<sha256(salt+address)[:12]>` per device (generic `bt_connected` only when the broadcast has no device); a disconnection records `btoff:<hash>` the same way, and Bluetooth switched off altogether the generic `bt_disconnected` (unless a device's own `btoff:` token is already active — the switch drops the devices first). Matching is `ScoreMath.triggerMatches`: identical tokens, or — inside the Wi-Fi-join / BT-connect / BT-disconnect family — a generic token on either side; two different specific tokens miss. Keep that generic fallback: legacy and name-unreadable rows depend on it. `currentSsid` needs ACCESS_WIFI_STATE + fine location, and fine location must be REQUESTED TOGETHER WITH coarse (12+ drops a FINE-only request silently). AmbientState's wifi/bt are on/off, unscored. |
 | `notify/NotifListener.kt` | NotificationListenerService → badge counts + ticker messages, in-memory only. |
 | `notify/MediaWatch.kt` | Active media sessions via MediaSessionManager (rides the notification-listener grant): the now-playing row's data + transport controls. Registered only while resumed. |
 | `notify/MediaState.kt` | Pure playback-state ranking (unit-tested): which session the row shows. |
@@ -115,7 +124,7 @@ perfect per-commit compilability impractical — prioritize a readable history.
 | `ui/AppAdapter.kt`, `ui/AppPickerDialog.kt` | Results list rows; icon-row dialogs used for all menus/pickers. |
 | `command/CommandProcessor.kt` | Command-bar smarts: quick actions, settings jump, calculator, URL, assistant routing. Modes in `command/SearchMode.kt`. |
 | `weather/WeatherProvider.kt` | Open-Meteo (key-less), last-known coarse location, 1 h cache. |
-| `update/UpdateManager.kt` + `ApkInstaller.kt` | GitHub-releases self-update (daily, Wi-Fi download, PackageInstaller session). |
+| `update/UpdateManager.kt` + `ApkInstaller.kt` | GitHub-releases self-update (daily, Wi-Fi download, PackageInstaller session). Two channels: stable reads `releases/latest` (never a pre-release); with `beta_updates` (Settings → Updates → *Early versions*) it takes the highest-versioned non-draft of the last 20 releases, pre-releases included. Flipping the switch calls `onChannelChanged` (drops cached APKs + the throttle). |
 | `update/ReleaseNotes.kt` | Bundled per-version "What's new" (arrays in `values/release_notes.xml` + `values-fr/`), shown once by MainActivity after an update — all unseen versions, none on a fresh install; `lastSeenVersion` pref; pure selection unit-tested. **Every release: add `release_notes_X_Y_Z` EN+FR arrays and register the version in `entries`.** |
 | `settings/SettingsActivity.kt` | Root list + one fragment per domain. **Navigation maps preference keys to constructors — never reinstate reflective `pref.fragment` instantiation (R8).** `SettingsActivity.open(context, SCREEN_X)` deep-links (used by contextual long-press). |
 | `settings/Prefs.kt` | Every setting, typed, with defaults. Add new keys here + constant. |
@@ -236,6 +245,11 @@ dispatchDraw and the results panel uses `clipToOutline` — keep both.
   drawer list or the park slot only, the remove bands (removeTop/removeBottom,
   REMOVE_ZONE_DP = 120 deep, fading in from REMOVE_REACH_DP = 260) — dropping
   there removes from the source drawer / unpins. Anything else flies back home.
+  A finger carried right to the top/bottom screen edge sits over the status /
+  navigation bar — another window — so the system delivers that drop to NOBODY
+  (only DRAG_ENDED with result=false): the root's DRAG_ENDED treats "refused, no
+  drop seen (dragDropSeen), removable, last position in a remove zone" as the
+  remove. Don't drop that branch — it is the natural way to throw an app away.
   Every finger position (root, drawers, command bar) funnels through trackDrag.
   An app lifted from the RESULTS list reveals the home underneath once the
   finger has really travelled (revealHomeForDrag: list fades out, keyboard
@@ -254,11 +268,16 @@ dispatchDraw and the results panel uses `clipToOutline` — keep both.
   agenda is the only row that yields height to the trio (HomeColumn); the trio,
   music row and ticker keep their natural size. applyClockCompaction runs inside
   the insets callback so the same layout pass sees the smaller clock.
-- Corrected-trio feedback: cycling the suggestions snapshots the pre-swipe trio;
-  launching an app outside it within 8 s writes context-stamped miss rows for the
-  shown apps (scored as negative launches, same decay/matching) plus one extra
-  reinforcement launch row for the opened app. Cycling with no launch after =
-  play, no signal. That reinforcement row shares the real launch's instant:
+- Corrected-trio feedback: a swipe burst records every trio shown
+  (`swipedTrios`: the pre-swipe trio, then each page swiped to); launching an
+  app the pre-swipe trio did not hold within 15 s of the last swipe
+  (`TRIO_MISS_WINDOW_MS`) writes context-stamped miss rows for every shown app
+  of the pages that did not hold the launched one (scored as negative launches,
+  same decay/matching) plus one extra reinforcement launch row for the opened
+  app. Cycling with no launch after = play, no signal. A launch WITHOUT a swipe
+  (all-apps, search, a drawer) never penalises the trio: that passive variant
+  was replayed on the owner's export and lowers hit@3 at every weight tried
+  (`docs/BRAIN_IDEAS.md`, 2026-11-30) — don't add it without a new backtest. That reinforcement row shares the real launch's instant:
   any per-day / inter-launch statistic must skip same-app rows < 5 s apart
   (`ScoreMath.DUPLICATE_GAP_MS`) or every corrected app reads as twice-a-day.
 - Suggestion pool order: ranks 1–3 (the trio) are the plain score order;

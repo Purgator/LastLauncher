@@ -155,6 +155,38 @@ numbers below are the record.
 
 ---
 
+## 2026-11-30 — passive "shown, not picked" penalty: NEGATIVE (2.2 re-priced)
+
+Owner ask: penalise the trio's apps whenever another app is launched from
+all-apps or a drawer, no swipe needed. Replayed on the 2026-10-21 export
+(walk-forward, same math, 20 % warmup): whenever the replayed top 3 missed the
+launch, its three apps took a synthetic miss row of weight w (× W_MISS), with
+an optional per-app rate limit. Baseline hit@3 = 45.1 %, hit@12 = 77.1 %.
+
+| w | per-app limit | hit@3 | hit@12 | win/loss@3 | z |
+|---|---|---|---|---|---|
+| 0.05 | 24 h | 45.0 | 77.1 | 8 / 14 | −1.3 |
+| 0.1 | 24 h | 44.8 | 77.0 | 11 / 24 | −2.2 |
+| 0.05 | 3 h | 44.3 | 77.0 | 26 / 63 | −3.9 |
+| 0.1 | 3 h | 43.6 | 76.8 | 56 / 124 | −5.1 |
+| 0.2 | 3 h | 43.1 | 75.8 | 114 / 206 | −5.1 |
+| 0.5 | 3 h | 42.2 | 71.0 | 255 / 390 | −5.3 |
+| 0.1 | none | 41.4 | 72.3 | 237 / 409 | −6.8 |
+| 0.2 | none | 38.0 | 63.4 | 349 / 677 | −10.2 |
+| 1.0 | none | 23.3 | 46.6 | 376 / 1387 | −24.1 |
+
+Monotonic: the more it bites, the worse the trio; the only non-significant row
+is the one that does almost nothing. Why: the trio's regulars are the right
+guess most of the time, and a miss on ~55 % of launches punishes them with no
+matching credit for the times they were shown and correct. The export has no
+launch source, so this is "any launch outside the trio" — the all-apps/drawer
+subset is smaller, not different in kind. **2.2 is dead in this form** (a
+source-filtered, rate-limited w ≤ 0.05 variant would be a no-op at best).
+Shipped instead (v1.32.0): the deliberate swipe correction now covers every
+page swiped to, with a 15 s window. Scratch simulation, not in `tools/`.
+
+---
+
 ## TIER 0 — MEASUREMENT (ship first; gatekeeper for everything else)
 
 **STATUS: SHIPPED in v1.14.0** — `predict/ScoreMath.kt` (shared pure formula,
