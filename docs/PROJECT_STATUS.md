@@ -345,7 +345,7 @@ in a later message.
   Gradle 9.5.1 / AGP 8.13.2 / Kotlin 2.2.21. App still targets Java 17
   bytecode. Do not bump Gradle past 9.5.x or Kotlin past 2.2.x without also
   moving AGP — see `CLAUDE.md` for exactly why both ceilings exist.
-- **APK size**: 1,638,226 bytes at v1.33.1 (was 2,072,004 at v1.33.0), back
+- **APK size**: 1,638,590 bytes at v1.33.1 (was 2,072,004 at v1.33.0), back
   under the 2 MB ceiling (rule #1 in `CLAUDE.md`: no third-party runtime deps,
   by design). The 21 % came from packaging only (`app/build.gradle.kts`, "APK
   diet" comment): `localeFilters` en + fr dropped the ~80 other translations

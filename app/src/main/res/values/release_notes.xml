@@ -1,6 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <!-- One array per release; register it in update/ReleaseNotes.kt. Keep EN and FR in sync. -->
+    <string-array name="release_notes_1_33_1">
+        <item>🪶 The app is 21 % lighter to download (1.6 MB instead of 2.1 MB). Nothing was removed: same features, same quality</item>
+    </string-array>
+
     <string-array name="release_notes_1_33_0">
         <item>✍️ Drawn gestures: trace a shape of straight strokes on the home screen (↓ →, ↑ ↓…) to run an action, open an app or a drawer. The trail follows your finger and names what it will do</item>
         <item>🎛️ Settings → Gestures: draw a shape, check the clean version the launcher read, bind it. “Gesture style” chooses swipes, drawn gestures, or both together — nothing you set is lost when you switch</item>

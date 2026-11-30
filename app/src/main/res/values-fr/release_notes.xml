@@ -1,5 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
+    <string-array name="release_notes_1_33_1">
+        <item>🪶 L’application est 21 % plus légère à télécharger (1,6 Mo au lieu de 2,1 Mo). Rien n’a été retiré : mêmes fonctions, même qualité</item>
+    </string-array>
+
     <string-array name="release_notes_1_33_0">
         <item>✍️ Gestes dessinés : tracez une forme en traits droits sur l’accueil (↓ →, ↑ ↓…) pour lancer une action, ouvrir une application ou un tiroir. La traînée suit le doigt et annonce ce qui va se passer</item>
         <item>🎛️ Réglages → Gestes : dessinez une forme, vérifiez la version nette que le lanceur a lue, associez-la. « Style de gestes » choisit balayages, gestes dessinés, ou les deux ensemble — aucun réglage n’est perdu en changeant</item>

@@ -17,6 +17,7 @@ object ReleaseNotes {
     // Add each release here, newest first, with matching EN + FR arrays in
     // values/release_notes.xml and values-fr/release_notes.xml.
     private val entries = listOf(
+        "1.33.1" to R.array.release_notes_1_33_1,
         "1.33.0" to R.array.release_notes_1_33_0,
         "1.32.0" to R.array.release_notes_1_32_0,
         "1.31.0" to R.array.release_notes_1_31_0,
