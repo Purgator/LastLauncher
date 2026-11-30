@@ -2,7 +2,9 @@ package fr.arichard.lastlauncher.settings
 
 import android.content.Context
 import androidx.preference.PreferenceManager
+import fr.arichard.lastlauncher.R
 import fr.arichard.lastlauncher.calendar.Agenda
+import fr.arichard.lastlauncher.gesture.DrawnGestures
 
 /** Typed access to the app's settings. All defaults live here. */
 class Prefs(context: Context) {
@@ -32,6 +34,16 @@ class Prefs(context: Context) {
     /** Raw encoded binding for an edge-swipe slot; see GestureBinding. */
     fun gestureBinding(key: String): String =
         sp.getString(key, GESTURE_DEFAULTS[key]) ?: "none"
+
+    /** How hand-drawn gestures and the classic swipes share the home screen
+     *  (DrawnGestures.MODE_*). Switching never touches either side's bindings. */
+    val gestureMode: String
+        get() = sp.getString(KEY_GESTURE_MODE, DrawnGestures.MODE_BOTH) ?: DrawnGestures.MODE_BOTH
+
+    /** The hand-drawn gestures, encoded by [DrawnGestures.encode]. */
+    var drawnGestures: String
+        get() = sp.getString(KEY_DRAWN_GESTURES, "") ?: ""
+        set(value) = sp.edit().putString(KEY_DRAWN_GESTURES, value).apply()
     val haptics: Boolean get() = sp.getBoolean(KEY_HAPTICS, true)
     val animations: Boolean get() = sp.getBoolean(KEY_ANIMATIONS, true)
     val showClock: Boolean get() = sp.getBoolean(KEY_SHOW_CLOCK, true)
@@ -45,6 +57,16 @@ class Prefs(context: Context) {
         get() = sp.getStringSet(KEY_STATUS_TOKENS, null)
             ?: fr.arichard.lastlauncher.ui.StatusLine.DEFAULT_TOKENS
     val accent: String get() = sp.getString(KEY_ACCENT, "cyan") ?: "cyan"
+
+    /** Color resource of the chosen accent. */
+    val accentColorRes: Int
+        get() = when (accent) {
+            "purple" -> R.color.accent_purple
+            "green" -> R.color.accent_green
+            "amber" -> R.color.accent_amber
+            "pink" -> R.color.accent_pink
+            else -> R.color.accent_cyan
+        }
 
     /** Wallpaper dim, 0–80 percent. */
     val dim: Int get() = sp.getInt(KEY_DIM, 25)
@@ -434,6 +456,9 @@ class Prefs(context: Context) {
         const val KEY_GESTURE_LR_2 = "gesture_lr_2"
         const val KEY_GESTURE_RL_1 = "gesture_rl_1"
         const val KEY_GESTURE_RL_2 = "gesture_rl_2"
+
+        const val KEY_GESTURE_MODE = "gesture_mode"
+        const val KEY_DRAWN_GESTURES = "drawn_gestures"
 
         val GESTURE_DEFAULTS = mapOf(
             KEY_GESTURE_LR_1 to "quick_settings",

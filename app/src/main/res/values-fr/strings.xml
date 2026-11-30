@@ -200,7 +200,7 @@
     <string name="screen_general_summary">Lanceur par défaut, clavier, vibrations</string>
     <string name="screen_clock_weather_summary">Appui sur l’horloge, puce météo, horloge vivante</string>
     <string name="screen_suggestions_summary">Prédictions, favoris et boosts, données d’apprentissage</string>
-    <string name="screen_gestures_summary">Balayages de bord, double appui, indices</string>
+    <string name="screen_gestures_summary">Balayages, gestes dessinés, double appui</string>
     <string name="screen_appearance_summary">Accent, assombrissement, ligne d’état, animations</string>
     <string name="screen_apps_summary">Applications masquées, tiroirs en molette</string>
     <string name="screen_notifications_summary">Bulles de compteur, bandeau de messages</string>
@@ -354,4 +354,30 @@
     <string name="accent_green">Vert aurore</string>
     <string name="accent_amber">Ambre solaire</string>
     <string name="accent_pink">Rose néon</string>
+
+    <!-- Drawn gestures -->
+    <string name="pref_gesture_mode">Style de gestes</string>
+    <string name="gesture_mode_both">Balayages et gestes dessinés</string>
+    <string name="gesture_mode_swipes">Balayages uniquement</string>
+    <string name="gesture_mode_drawn">Gestes dessinés uniquement</string>
+    <string name="gesture_mode_both_summary">Les deux ensemble : un balayage droit lance son action, un tracé qui tourne est lu comme un geste dessiné</string>
+    <string name="gesture_mode_swipes_summary">Balayages uniquement. Vos gestes dessinés sont conservés, simplement désactivés</string>
+    <string name="gesture_mode_drawn_summary">Gestes dessinés uniquement, y compris ceux d’un seul trait. Vos actions de balayage et l’ouverture des tiroirs au bord sont conservées, simplement désactivées</string>
+    <string name="cat_swipe_gestures">Balayages</string>
+    <string name="cat_drawn_gestures">Gestes dessinés</string>
+    <string name="drawn_add">Ajouter un geste dessiné</string>
+    <string name="drawn_add_summary">Tracez une forme faite de traits droits sur l’écran d’accueil (↓ →, ↑ ↓, → ↓ ←…) pour lancer une action ou ouvrir une application</string>
+    <string name="drawn_draw_title">Dessinez le geste</string>
+    <string name="drawn_pad_hint">Dessinez avec un doigt, en traits droits.\nSeules les directions comptent, pas la taille.</string>
+    <string name="drawn_pad_too_short">Trop court : faites des traits plus longs.</string>
+    <string name="drawn_pad_too_long">Trop complexe : %1$d traits au maximum.</string>
+    <string name="drawn_pad_recognized">Lu comme  %1$s</string>
+    <string name="drawn_pad_retry">Redessinez pour le changer.</string>
+    <string name="drawn_pad_replaces">Déjà utilisé pour « %1$s » : il sera remplacé.</string>
+    <string name="drawn_pad_single_note">Un geste d’un seul trait ne se déclenche qu’en « Gestes dessinés uniquement » : sinon ce balayage garde sa propre action.</string>
+    <string name="drawn_single_stroke_note">%1$s · seulement en « Gestes dessinés uniquement »</string>
+    <string name="drawn_use">Utiliser</string>
+    <string name="drawn_change_action">Changer l’action</string>
+    <string name="drawn_redraw">Redessiner la forme</string>
+    <string name="drawn_delete">Supprimer</string>
 </resources>

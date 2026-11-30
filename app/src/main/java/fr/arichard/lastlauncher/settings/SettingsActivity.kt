@@ -6,9 +6,16 @@ import android.content.Intent
 import android.os.Build
 import android.os.Bundle
 import android.provider.Settings
+import android.graphics.drawable.GradientDrawable
+import android.view.Gravity
+import android.widget.LinearLayout
+import android.widget.TextView
 import android.widget.Toast
+import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatActivity
+import androidx.preference.ListPreference
 import androidx.preference.Preference
+import androidx.preference.PreferenceCategory
 import androidx.preference.PreferenceFragmentCompat
 import androidx.preference.SwitchPreferenceCompat
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
@@ -17,12 +24,14 @@ import fr.arichard.lastlauncher.LauncherApp
 import fr.arichard.lastlauncher.R
 import fr.arichard.lastlauncher.apps.AppRepository
 import fr.arichard.lastlauncher.calendar.CalendarFeed
+import fr.arichard.lastlauncher.gesture.DrawnGestures
 import fr.arichard.lastlauncher.gesture.GestureAction
 import fr.arichard.lastlauncher.gesture.GestureBinding
 import fr.arichard.lastlauncher.lock.LockService
 import fr.arichard.lastlauncher.notify.NotifListener
 import fr.arichard.lastlauncher.predict.PredictionEngine
 import fr.arichard.lastlauncher.ui.AppPickerDialog
+import fr.arichard.lastlauncher.ui.GestureTrailView
 import fr.arichard.lastlauncher.update.UpdateManager
 import fr.arichard.lastlauncher.weather.WeatherProvider
 import java.util.concurrent.Executors
@@ -83,6 +92,7 @@ class SettingsActivity : AppCompatActivity(),
         const val SCREEN_APPS = "apps"
         const val SCREEN_NOTIFICATIONS = "notifications"
         const val SCREEN_UPDATES = "updates"
+        private const val KEY_DRAWN_ADD = "drawn_gesture_add"
 
         /** Opens the settings, optionally straight onto one domain's subscreen. */
         fun open(context: Context, screen: String? = null) {
@@ -522,11 +532,35 @@ class SettingsActivity : AppCompatActivity(),
                 findPreference<Preference>(key)?.let { pref ->
                     updateGestureSummary(pref, key)
                     pref.setOnPreferenceClickListener {
-                        showGestureDialog(pref, key)
+                        val current = GestureBinding.decode(prefs.gestureBinding(key)).action
+                        pickBinding(pref.title ?: "", current) { picked ->
+                            putString(key, picked.encode())
+                            updateGestureSummary(pref, key)
+                        }
                         true
                     }
                 }
             }
+
+            // Swipes, drawn gestures, or both. Only a switch: each side keeps its own
+            // bindings under its own keys, whatever the mode.
+            findPreference<ListPreference>(Prefs.KEY_GESTURE_MODE)?.let { pref ->
+                pref.summary = modeSummary(prefs.gestureMode)
+                pref.setOnPreferenceChangeListener { _, value ->
+                    pref.summary = modeSummary(value as String)
+                    refreshDrawnGestures(value)
+                    true
+                }
+            }
+            findPreference<Preference>(KEY_DRAWN_ADD)?.setOnPreferenceClickListener {
+                recordShape(replacing = null) { code ->
+                    pickBinding(
+                        DrawnGestures.arrows(code), GestureAction.NONE, allowNone = false,
+                    ) { saveDrawn(code, it) }
+                }
+                true
+            }
+            refreshDrawnGestures(prefs.gestureMode)
 
             findPreference<SwitchPreferenceCompat>("double_tap_lock")
                 ?.setOnPreferenceChangeListener { _, newValue ->
@@ -535,23 +569,35 @@ class SettingsActivity : AppCompatActivity(),
                 }
         }
 
-        private fun updateGestureSummary(pref: Preference, key: String) {
-            val spec = GestureBinding.decode(prefs.gestureBinding(key))
-            pref.summary = when (spec.action) {
-                GestureAction.OPEN_APP -> {
-                    val app = spec.appKey?.let { repo.byComponentKey(it) }
-                    if (app != null) getString(R.string.gesture_open_app_named, app.label)
-                    else getString(GestureAction.NONE.labelRes)
-                }
-                GestureAction.APP_DRAWER ->
-                    getString(R.string.drawer_action_named, prefs.drawer(spec.drawerIndex).name)
-                else -> getString(spec.action.labelRes)
+        private fun modeSummary(mode: String): String = getString(
+            when (mode) {
+                DrawnGestures.MODE_SWIPES -> R.string.gesture_mode_swipes_summary
+                DrawnGestures.MODE_DRAWN -> R.string.gesture_mode_drawn_summary
+                else -> R.string.gesture_mode_both_summary
             }
+        )
+
+        private fun updateGestureSummary(pref: Preference, key: String) {
+            pref.summary = bindingSummary(GestureBinding.decode(prefs.gestureBinding(key)))
         }
 
-        private fun showGestureDialog(pref: Preference, key: String) {
-            val actions = GestureAction.entries
-            val current = GestureBinding.decode(prefs.gestureBinding(key)).action
+        private fun bindingSummary(spec: GestureBinding): String = when (spec.action) {
+            GestureAction.OPEN_APP -> {
+                val app = spec.appKey?.let { repo.byComponentKey(it) }
+                if (app != null) getString(R.string.gesture_open_app_named, app.label)
+                else getString(GestureAction.NONE.labelRes)
+            }
+            GestureAction.APP_DRAWER ->
+                getString(R.string.drawer_action_named, prefs.drawer(spec.drawerIndex).name)
+            else -> getString(spec.action.labelRes)
+        }
+
+        /** Action picker shared by the swipe slots and the drawn gestures. */
+        private fun pickBinding(
+            title: CharSequence, current: GestureAction, allowNone: Boolean = true,
+            onPicked: (GestureBinding) -> Unit,
+        ) {
+            val actions = GestureAction.entries.filter { allowNone || it != GestureAction.NONE }
             val items = actions.map {
                 AppPickerDialog.Item(
                     getString(it.labelRes),
@@ -559,52 +605,200 @@ class SettingsActivity : AppCompatActivity(),
                 )
             }
             AppPickerDialog.singleChoice(
-                requireContext(), pref.title ?: "", items,
-                actions.indexOf(current).coerceAtLeast(0)
+                requireContext(), title, items, actions.indexOf(current)
             ) { which ->
                 when (val action = actions[which]) {
-                    GestureAction.OPEN_APP -> pickGestureApp(pref, key)
-                    GestureAction.APP_DRAWER -> pickGestureDrawer(pref, key)
-                    else -> {
-                        saveGesture(key, GestureBinding(action))
-                        updateGestureSummary(pref, key)
-                    }
+                    GestureAction.OPEN_APP -> pickGestureApp(onPicked)
+                    GestureAction.APP_DRAWER -> pickGestureDrawer(onPicked)
+                    else -> onPicked(GestureBinding(action))
                 }
             }
         }
 
-        private fun pickGestureApp(pref: Preference, key: String) {
+        private fun pickGestureApp(onPicked: (GestureBinding) -> Unit) {
             val apps = repo.apps
             if (apps.isEmpty()) return
             val items = apps.map { AppPickerDialog.Item(it.label, repo.icon(it)) }
             AppPickerDialog.singleChoice(
                 requireContext(), getString(R.string.gesture_open_app), items, -1
             ) { which ->
-                saveGesture(key, GestureBinding(GestureAction.OPEN_APP, apps[which].componentKey))
-                updateGestureSummary(pref, key)
+                onPicked(GestureBinding(GestureAction.OPEN_APP, apps[which].componentKey))
             }
         }
 
-        private fun pickGestureDrawer(pref: Preference, key: String) {
+        private fun pickGestureDrawer(onPicked: (GestureBinding) -> Unit) {
             val drawers = prefs.drawers()
             if (drawers.size == 1) {
-                saveGesture(key, GestureBinding(GestureAction.APP_DRAWER, "0"))
-                updateGestureSummary(pref, key)
+                onPicked(GestureBinding(GestureAction.APP_DRAWER, "0"))
                 return
             }
             val items = drawers.map { AppPickerDialog.Item(it.name, null) }
             AppPickerDialog.singleChoice(
                 requireContext(), getString(R.string.drawer_pick_for_gesture), items, -1
             ) { which ->
-                saveGesture(
-                    key, GestureBinding(GestureAction.APP_DRAWER, drawers[which].index.toString())
-                )
-                updateGestureSummary(pref, key)
+                onPicked(GestureBinding(GestureAction.APP_DRAWER, drawers[which].index.toString()))
             }
         }
 
-        private fun saveGesture(key: String, binding: GestureBinding) {
-            putString(key, binding.encode())
+        // ---------------------------------------------------- drawn gestures
+
+        /** Rebuilds the list: one row per drawn gesture, above the "add" row. */
+        private fun refreshDrawnGestures(mode: String) {
+            val category = findPreference<PreferenceCategory>("drawn_gestures_category") ?: return
+            for (i in category.preferenceCount - 1 downTo 0) {
+                val pref = category.getPreference(i)
+                if (pref.key != KEY_DRAWN_ADD) category.removePreference(pref)
+            }
+            var position = 0
+            for ((code, encoded) in DrawnGestures.decode(prefs.drawnGestures)) {
+                val action = bindingSummary(GestureBinding.decode(encoded))
+                category.addPreference(
+                    Preference(requireContext()).apply {
+                        isPersistent = false
+                        order = position++
+                        title = DrawnGestures.arrows(code)
+                        // A one-stroke shape IS a swipe: it only fires when swipes are off.
+                        summary = if (code.length == 1 && mode == DrawnGestures.MODE_BOTH) {
+                            getString(R.string.drawn_single_stroke_note, action)
+                        } else {
+                            action
+                        }
+                        setOnPreferenceClickListener {
+                            editDrawn(code)
+                            true
+                        }
+                    }
+                )
+            }
+        }
+
+        private fun storeDrawn(gestures: Map<String, String>) {
+            prefs.drawnGestures = DrawnGestures.encode(gestures)
+            refreshDrawnGestures(prefs.gestureMode)
+        }
+
+        private fun saveDrawn(code: String, binding: GestureBinding) {
+            val gestures = DrawnGestures.decode(prefs.drawnGestures)
+            gestures[code] = binding.encode()
+            storeDrawn(gestures)
+        }
+
+        private fun editDrawn(code: String) {
+            val options = arrayOf(
+                getString(R.string.drawn_change_action),
+                getString(R.string.drawn_redraw),
+                getString(R.string.drawn_delete),
+            )
+            MaterialAlertDialogBuilder(requireContext())
+                .setTitle(DrawnGestures.arrows(code))
+                .setItems(options) { _, which ->
+                    val gestures = DrawnGestures.decode(prefs.drawnGestures)
+                    val encoded = gestures[code] ?: return@setItems
+                    when (which) {
+                        0 -> pickBinding(
+                            DrawnGestures.arrows(code), GestureBinding.decode(encoded).action,
+                            allowNone = false,
+                        ) { saveDrawn(code, it) }
+                        1 -> recordShape(replacing = code) { drawn ->
+                            // Same action, new shape, same place in the list.
+                            val redrawn = LinkedHashMap<String, String>()
+                            for ((key, value) in DrawnGestures.decode(prefs.drawnGestures)) {
+                                when (key) {
+                                    code -> redrawn[drawn] = value
+                                    drawn -> {} // the shape it now takes over
+                                    else -> redrawn[key] = value
+                                }
+                            }
+                            storeDrawn(redrawn)
+                        }
+                        else -> {
+                            gestures.remove(code)
+                            storeDrawn(gestures)
+                        }
+                    }
+                }
+                .setNegativeButton(R.string.cancel, null)
+                .show()
+        }
+
+        /**
+         * The recorder: a pad to draw on. The drawing is read as its sequence of
+         * straight strokes and the pad answers with that clean shape — the proposal;
+         * drawing again replaces it, "Use it" hands the shape's code to [onDone].
+         */
+        private fun recordShape(replacing: String?, onDone: (String) -> Unit) {
+            val context = requireContext()
+            val dp = resources.displayMetrics.density
+            val existing = DrawnGestures.decode(prefs.drawnGestures)
+            val mode = prefs.gestureMode
+            val label = TextView(context).apply {
+                gravity = Gravity.CENTER
+                textSize = 15f
+                minLines = 3
+                setText(R.string.drawn_pad_hint)
+            }
+            val pad = GestureTrailView(context).apply {
+                interactive = true
+                setColor(context.getColor(prefs.accentColorRes))
+                background = GradientDrawable().apply {
+                    cornerRadius = 16 * dp
+                    setColor(0x14808080)
+                    setStroke(dp.toInt().coerceAtLeast(1), 0x66808080)
+                }
+            }
+            val box = LinearLayout(context).apply {
+                orientation = LinearLayout.VERTICAL
+                val side = (20 * dp).toInt()
+                setPadding(side, (8 * dp).toInt(), side, 0)
+                addView(label)
+                addView(
+                    pad,
+                    LinearLayout.LayoutParams(
+                        LinearLayout.LayoutParams.MATCH_PARENT, (280 * dp).toInt()
+                    ).apply { topMargin = (8 * dp).toInt() }
+                )
+            }
+            var code = ""
+            val dialog = MaterialAlertDialogBuilder(context)
+                .setTitle(R.string.drawn_draw_title)
+                .setView(box)
+                .setPositiveButton(R.string.drawn_use) { _, _ ->
+                    if (code.isNotEmpty()) onDone(code)
+                }
+                .setNegativeButton(R.string.cancel, null)
+                .create()
+            pad.onProgress = { strokes, finished ->
+                val drawn = DrawnGestures.code(strokes)
+                val valid = DrawnGestures.isValid(drawn)
+                val arrows = DrawnGestures.arrows(drawn)
+                label.text = when {
+                    strokes.isEmpty() -> getString(
+                        if (finished) R.string.drawn_pad_too_short else R.string.drawn_pad_hint
+                    )
+                    !valid -> getString(R.string.drawn_pad_too_long, DrawnGestures.MAX_STROKES)
+                    !finished -> arrows
+                    else -> {
+                        val taken = existing[drawn].takeIf { drawn != replacing }
+                        val note = when {
+                            taken != null -> getString(
+                                R.string.drawn_pad_replaces,
+                                bindingSummary(GestureBinding.decode(taken)),
+                            )
+                            drawn.length == 1 && mode == DrawnGestures.MODE_BOTH ->
+                                getString(R.string.drawn_pad_single_note)
+                            else -> getString(R.string.drawn_pad_retry)
+                        }
+                        getString(R.string.drawn_pad_recognized, arrows) + "\n" + note
+                    }
+                }
+                code = if (finished && valid) drawn else ""
+                if (finished) {
+                    if (valid) pad.showIdeal(drawn) else pad.clear()
+                }
+                dialog.getButton(AlertDialog.BUTTON_POSITIVE)?.isEnabled = code.isNotEmpty()
+            }
+            dialog.show()
+            dialog.getButton(AlertDialog.BUTTON_POSITIVE)?.isEnabled = false
         }
 
         private fun promptEnableLockService() {

@@ -655,6 +655,13 @@
         </FrameLayout>
     </FrameLayout>
 
+    <!-- Trail of a hand-drawn gesture: a passive overlay, painted only while one is drawn. -->
+    <fr.arichard.lastlauncher.ui.GestureTrailView
+        android:id="@+id/gestureTrail"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:importantForAccessibility="no" />
+
     <!-- Height is set to half the screen at runtime, vertically centered. -->
     <fr.arichard.lastlauncher.ui.WheelDrawer
         android:id="@+id/leftDrawer"

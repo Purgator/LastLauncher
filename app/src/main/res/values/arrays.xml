@@ -135,4 +135,14 @@
         <item>amber</item>
         <item>pink</item>
     </string-array>
+    <string-array name="gesture_mode_entries">
+        <item>@string/gesture_mode_both</item>
+        <item>@string/gesture_mode_swipes</item>
+        <item>@string/gesture_mode_drawn</item>
+    </string-array>
+    <string-array name="gesture_mode_values">
+        <item>both</item>
+        <item>swipes</item>
+        <item>drawn</item>
+    </string-array>
 </resources>

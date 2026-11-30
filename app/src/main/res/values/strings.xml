@@ -200,7 +200,7 @@
     <string name="screen_general_summary">Default launcher, keyboard, haptics</string>
     <string name="screen_clock_weather_summary">Clock tap, weather chip, living clock</string>
     <string name="screen_suggestions_summary">Predictions, go-to and boosted apps, learning data</string>
-    <string name="screen_gestures_summary">Edge swipes, double-tap lock, hints</string>
+    <string name="screen_gestures_summary">Swipes, drawn gestures, double-tap lock</string>
     <string name="screen_appearance_summary">Accent, dimming, status line, animations</string>
     <string name="screen_apps_summary">Hidden apps, wheel drawers</string>
     <string name="screen_notifications_summary">Count bubbles, message ticker</string>
@@ -354,4 +354,30 @@
     <string name="accent_green">Aurora green</string>
     <string name="accent_amber">Solar amber</string>
     <string name="accent_pink">Neon pink</string>
+
+    <!-- Drawn gestures -->
+    <string name="pref_gesture_mode">Gesture style</string>
+    <string name="gesture_mode_both">Swipes and drawn gestures</string>
+    <string name="gesture_mode_swipes">Swipes only</string>
+    <string name="gesture_mode_drawn">Drawn gestures only</string>
+    <string name="gesture_mode_both_summary">Both together: a straight swipe runs its swipe action, a path that turns is read as a drawn gesture</string>
+    <string name="gesture_mode_swipes_summary">Swipes only. Your drawn gestures are kept, just switched off</string>
+    <string name="gesture_mode_drawn_summary">Drawn gestures only, one-stroke shapes included. Your swipe actions and drawer pulls are kept, just switched off</string>
+    <string name="cat_swipe_gestures">Swipes</string>
+    <string name="cat_drawn_gestures">Drawn gestures</string>
+    <string name="drawn_add">Add a drawn gesture</string>
+    <string name="drawn_add_summary">Trace a shape of straight strokes on the home screen (↓ →, ↑ ↓, → ↓ ←…) to run an action or open an app</string>
+    <string name="drawn_draw_title">Draw the gesture</string>
+    <string name="drawn_pad_hint">Draw with one finger, in straight strokes.\nOnly the directions count, not the size.</string>
+    <string name="drawn_pad_too_short">Too short: draw longer strokes.</string>
+    <string name="drawn_pad_too_long">Too complex: %1$d strokes at most.</string>
+    <string name="drawn_pad_recognized">Read as  %1$s</string>
+    <string name="drawn_pad_retry">Draw again to change it.</string>
+    <string name="drawn_pad_replaces">Already used for “%1$s”: this replaces it.</string>
+    <string name="drawn_pad_single_note">A one-stroke shape only fires in “Drawn gestures only”: otherwise that swipe keeps its own action.</string>
+    <string name="drawn_single_stroke_note">%1$s · only in “Drawn gestures only”</string>
+    <string name="drawn_use">Use it</string>
+    <string name="drawn_change_action">Change the action</string>
+    <string name="drawn_redraw">Redraw the shape</string>
+    <string name="drawn_delete">Delete</string>
 </resources>

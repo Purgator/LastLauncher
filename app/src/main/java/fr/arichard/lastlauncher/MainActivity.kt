@@ -39,6 +39,7 @@ import fr.arichard.lastlauncher.calendar.CalendarFeed
 import fr.arichard.lastlauncher.command.CommandProcessor
 import fr.arichard.lastlauncher.command.SearchMode
 import fr.arichard.lastlauncher.databinding.ActivityMainBinding
+import fr.arichard.lastlauncher.gesture.DrawnGestures
 import fr.arichard.lastlauncher.gesture.GestureAction
 import fr.arichard.lastlauncher.gesture.GestureBinding
 import fr.arichard.lastlauncher.lock.LockService
@@ -183,6 +184,7 @@ class MainActivity : AppCompatActivity() {
     override fun onResume() {
         super.onResume()
         applyAppearance()
+        loadDrawnGestures()
         resetToHome()
         updateStarterPill()
         refreshSuggestions()
@@ -547,6 +549,7 @@ class MainActivity : AppCompatActivity() {
                 detector.setIsLongpressEnabled(
                     drawerCandidateSide == 0 && !suggDispatchCandidate
                 )
+                beginDrawn(event)
                 if (drawerCandidateSide != 0) {
                     velocityTracker = android.view.VelocityTracker.obtain()
                     velocityTracker?.addMovement(event)
@@ -559,14 +562,24 @@ class MainActivity : AppCompatActivity() {
                     // candidacy — but never mid-drag, or release would settle the
                     // wrong side.
                     if (!drawerDragging) drawerCandidateSide = 0
+                    // A drawn gesture is a one-finger shape: a second finger drops it.
+                    if (drawnTracking) {
+                        drawnTracking = false
+                        binding.gestureTrail.clear()
+                    }
                 }
                 MotionEvent.ACTION_MOVE -> {
                     velocityTracker?.addMovement(event)
+                    // Before the drawer logic: a shape in progress keeps a drawer from arming.
+                    updateDrawn(event, touchSlop)
                     updateDrawerDrag(event, touchSlop)
                 }
                 MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
                     v.performClick()
-                    if (drawerDragging) {
+                    val drawn = finishDrawn(event)
+                    if (drawn) {
+                        // The shape owned this touch: no swipe action on top of it.
+                    } else if (drawerDragging) {
                         val vx = velocityTracker?.let {
                             it.addMovement(event)
                             it.computeCurrentVelocity(1000)
@@ -592,6 +605,8 @@ class MainActivity : AppCompatActivity() {
      * that edge's direction — the finger count only matters for the fling path.
      */
     private fun drawerEdgeCandidate(x: Float, width: Int, edgeZone: Float): Int {
+        // Drawn-only mode: the edges belong to the shapes, no swipe pulls a drawer.
+        if (prefs.gestureMode == DrawnGestures.MODE_DRAWN) return 0
         // Only that edge's own drawer being open blocks a fresh pull; the other side
         // stays independently pullable (both drawers can be open at once).
         if (x < edgeZone && !binding.leftDrawer.isVisibleAtAll) {
@@ -620,7 +635,9 @@ class MainActivity : AppCompatActivity() {
         // a live, finger-tracking pull when that direction's slot opens a drawer —
         // starting near the middle must feel the same as starting at the edge, not
         // "nothing moves, then it animates open at release".
-        if (drawerCandidateSide == 0 && !drawerDragging && maxPointers == 1) {
+        if (drawerCandidateSide == 0 && !drawerDragging && maxPointers == 1 &&
+            prefs.gestureMode != DrawnGestures.MODE_DRAWN && !drawnHoldsDrawers
+        ) {
             val dx = event.x - downX
             val dy = event.y - downY
             val bandDown = binding.suggestionsBlock.visibility == View.VISIBLE &&
@@ -684,6 +701,8 @@ class MainActivity : AppCompatActivity() {
                 binding.leftDrawer.close(animate = true)
                 return
             }
+            // Drawn-only mode: the four swipe slots are off (their bindings are kept).
+            if (prefs.gestureMode == DrawnGestures.MODE_DRAWN) return
             // Otherwise the bound action runs even while that side's drawer is open: a
             // drawer action swaps the wheel in place, a system action leaves it open.
             val key = when {
@@ -727,6 +746,149 @@ class MainActivity : AppCompatActivity() {
         val blockTop = (loc[1] - rootLoc[1]).toFloat()
         val top = blockTop - 72 * resources.displayMetrics.density
         return downY >= top && downY <= blockTop + binding.suggestionsBlock.height
+    }
+
+    // ------------------------------------------------------ drawn gestures
+
+    // Hand-drawn gestures (gesture/DrawnGestures): a one-finger shape of straight
+    // strokes traced on the empty home. They share the root's touch stream with the
+    // classic swipes according to prefs.gestureMode:
+    //  - "both": a straight swipe keeps its classic meaning; the touch becomes a
+    //    drawn gesture ("engaged") once the path has TURNED and its strokes so far
+    //    begin one of the user's shapes. From then on it never falls back to a swipe.
+    //  - "drawn": every path is a drawn gesture, single strokes included; the swipe
+    //    slots and drawer pulls are off. A lone up/down stroke nobody bound keeps
+    //    its built-in meaning (all apps / notifications).
+    //  - "swipes": this whole block is inert.
+    private var drawnMap: Map<String, String> = emptyMap() // shape code → encoded binding
+    private var drawnTracking = false // this touch is being recorded as a possible shape
+    private var drawnEngaged = false  // "both" mode: the shape took the touch over
+    private var drawnHoldsDrawers = false // the path reads as a shape: no drawer arms under it
+
+    private fun loadDrawnGestures() {
+        drawnMap = DrawnGestures.decode(prefs.drawnGestures)
+        binding.gestureTrail.setColor(accentColor())
+        binding.gestureTrail.clear()
+    }
+
+    private fun beginDrawn(event: MotionEvent) {
+        val mode = prefs.gestureMode
+        drawnEngaged = false
+        drawnHoldsDrawers = false
+        drawnTracking = mode != DrawnGestures.MODE_SWIPES &&
+            (mode == DrawnGestures.MODE_DRAWN || drawnMap.isNotEmpty()) &&
+            // The suggestion band keeps its own swipe.
+            !(binding.suggestionsBlock.visibility == View.VISIBLE && downInSuggestions())
+        if (drawnTracking) binding.gestureTrail.begin(event.x, event.y)
+    }
+
+    /** What releasing the shape [code] now would run, or null. */
+    private fun drawnLabel(code: String, drawnOnly: Boolean): String? {
+        drawnMap[code]?.let { return bindingLabel(it) }
+        if (!drawnOnly) return null
+        return when {
+            code == "U" -> getString(R.string.cmd_all_apps)
+            code == "D" && prefs.swipeDownNotifications -> getString(R.string.cmd_notifications)
+            else -> null
+        }
+    }
+
+    private fun updateDrawn(event: MotionEvent, touchSlop: Int) {
+        if (!drawnTracking) return
+        val trail = binding.gestureTrail
+        for (h in 0 until event.historySize) {
+            trail.add(event.getHistoricalX(h), event.getHistoricalY(h))
+        }
+        trail.add(event.x, event.y)
+        val strokes = trail.recognize()
+        val code = DrawnGestures.code(strokes)
+        val drawnOnly = prefs.gestureMode == DrawnGestures.MODE_DRAWN
+        val tooLong = strokes.size > DrawnGestures.MAX_STROKES
+        val begins = !tooLong && DrawnGestures.hasPrefix(drawnMap.keys, code)
+        if (!drawnOnly && !drawnEngaged && strokes.size >= 2 && begins) {
+            // The path turned into the start of a shape: it is no longer a swipe. A
+            // drawer that was following the finger lets go.
+            drawnEngaged = true
+            if (drawerDragging) {
+                drawerForSide(drawerCandidateSide).close(animate = true)
+                drawerDragging = false
+            }
+            drawerCandidateSide = 0
+        }
+        // A shape opening with a vertical stroke must not arm a drawer when it turns.
+        drawnHoldsDrawers = drawnEngaged ||
+            (begins && (strokes.size >= 2 || code == "U" || code == "D"))
+        val visible = when {
+            drawnOnly -> trail.isShowing || strokes.isNotEmpty() ||
+                kotlin.math.hypot(event.x - downX, event.y - downY) > touchSlop
+            drawnEngaged -> true
+            // Not engaged yet: shown while it may still become a shape, unless a
+            // drawer is tracking the finger (then the drawer is the feedback).
+            else -> begins && !drawerDragging && drawerCandidateSide == 0
+        }
+        if (!visible) {
+            trail.hide()
+            return
+        }
+        val label = if (tooLong) null else drawnLabel(code, drawnOnly)
+        val caption = when {
+            strokes.isEmpty() || (!drawnOnly && !drawnEngaged) -> null
+            tooLong -> "✕"
+            label != null -> "${DrawnGestures.arrows(code)}  $label"
+            begins -> "${DrawnGestures.arrows(code)} …"
+            else -> "${DrawnGestures.arrows(code)} ✕"
+        }
+        trail.show(strokes.lastOrNull()?.startIndex ?: 0, caption, matched = label != null)
+    }
+
+    /**
+     * The finger left the screen. Returns true when the touch belonged to a drawn
+     * gesture (run or not) — the caller then skips the swipe handling.
+     */
+    private fun finishDrawn(event: MotionEvent): Boolean {
+        val trail = binding.gestureTrail
+        val engaged = drawnEngaged
+        drawnEngaged = false
+        drawnHoldsDrawers = false
+        if (!drawnTracking || event.actionMasked != MotionEvent.ACTION_UP) {
+            // Dropped mid-way (second finger, cancel): an engaged shape still ate the touch.
+            drawnTracking = false
+            trail.clear()
+            return engaged
+        }
+        drawnTracking = false
+        trail.add(event.x, event.y)
+        val strokes = trail.recognize()
+        val code = DrawnGestures.code(strokes)
+        val drawnOnly = prefs.gestureMode == DrawnGestures.MODE_DRAWN
+        if (!drawnOnly && !engaged) {
+            trail.clear()
+            return false // a classic swipe (or a tap)
+        }
+        if (drawnOnly) {
+            val lone = strokes.size == 1
+            val closesDrawer = lone &&
+                ((code == "R" && binding.rightDrawer.isVisibleAtAll) ||
+                    (code == "L" && binding.leftDrawer.isVisibleAtAll))
+            val tooShort = lone &&
+                strokes[0].length < DRAWN_LONE_STROKE_DP * resources.displayMetrics.density
+            if (strokes.isEmpty() || closesDrawer || tooShort) {
+                trail.clear()
+                return false // handleSwipe: closes the drawer, or nothing
+            }
+        }
+        val encoded = if (strokes.size <= DrawnGestures.MAX_STROKES) drawnMap[code] else null
+        if (encoded == null) {
+            trail.finish(success = false, animate = prefs.animations)
+            // A lone stroke nobody bound keeps the built-in vertical swipes.
+            return !(drawnOnly && strokes.size == 1)
+        }
+        trail.finish(success = true, animate = prefs.animations)
+        runGesture(
+            GestureBinding.decode(encoded),
+            drawerSide = DrawnGestures.drawerSide(code, event.x < binding.root.width / 2f),
+        )
+        return true
     }
 
     private fun runGesture(bindingSpec: GestureBinding, drawerSide: Int = -1) {
@@ -1927,7 +2089,9 @@ class MainActivity : AppCompatActivity() {
 
     private fun startHints() {
         stopHints()
+        // The hints advertise the swipe slots: nothing to show while those are off.
         val show = prefs.showGestureHints &&
+            prefs.gestureMode != DrawnGestures.MODE_DRAWN &&
             binding.results.visibility != View.VISIBLE
         if (!show || !hasAnyHint()) {
             binding.hintLeft.visibility = View.GONE
@@ -3472,13 +3636,7 @@ class MainActivity : AppCompatActivity() {
             )
         }
 
-    private fun accentColor(): Int = when (prefs.accent) {
-        "purple" -> getColor(R.color.accent_purple)
-        "green" -> getColor(R.color.accent_green)
-        "amber" -> getColor(R.color.accent_amber)
-        "pink" -> getColor(R.color.accent_pink)
-        else -> getColor(R.color.accent_cyan)
-    }
+    private fun accentColor(): Int = getColor(prefs.accentColorRes)
 
     // -------------------------------------------------------------- helpers
 
@@ -3579,6 +3737,7 @@ class MainActivity : AppCompatActivity() {
         const val SLOT_NEW_APP = 1
         const val SLOT_PARK = 2
         const val SLOT_SWIPE_DP = 22       // travel on a floating slot that turns it
+        const val DRAWN_LONE_STROKE_DP = 90 // drawn-only mode: a one-stroke shape needs a real swipe's travel
         const val DRAG_MENU_DP = 18        // lift travel below this = long-press → menu
         const val DRAG_EDGE_OPEN_DP = 48   // finger this close to an edge opens its drawer
         const val REMOVE_ZONE_DP = 120     // top/bottom depth where a drop removes

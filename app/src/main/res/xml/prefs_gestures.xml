@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
-<PreferenceScreen xmlns:android="http://schemas.android.com/apk/res/android">
+<PreferenceScreen xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto">
     <SwitchPreferenceCompat
         android:key="double_tap_lock"
         android:title="@string/pref_double_tap_lock"
@@ -10,21 +11,42 @@
         android:title="@string/pref_swipe_down"
         android:summary="@string/pref_swipe_down_summary"
         android:defaultValue="true" />
-    <Preference
-        android:key="gesture_lr_1"
-        android:title="@string/pref_gesture_lr_1" />
-    <Preference
-        android:key="gesture_lr_2"
-        android:title="@string/pref_gesture_lr_2" />
-    <Preference
-        android:key="gesture_rl_1"
-        android:title="@string/pref_gesture_rl_1" />
-    <Preference
-        android:key="gesture_rl_2"
-        android:title="@string/pref_gesture_rl_2" />
-    <SwitchPreferenceCompat
-        android:key="show_gesture_hints"
-        android:title="@string/pref_gesture_hints"
-        android:summary="@string/pref_gesture_hints_summary"
-        android:defaultValue="true" />
+    <ListPreference
+        android:key="gesture_mode"
+        android:title="@string/pref_gesture_mode"
+        android:dialogTitle="@string/pref_gesture_mode"
+        android:entries="@array/gesture_mode_entries"
+        android:entryValues="@array/gesture_mode_values"
+        android:defaultValue="both" />
+
+    <PreferenceCategory android:title="@string/cat_swipe_gestures">
+        <Preference
+            android:key="gesture_lr_1"
+            android:title="@string/pref_gesture_lr_1" />
+        <Preference
+            android:key="gesture_lr_2"
+            android:title="@string/pref_gesture_lr_2" />
+        <Preference
+            android:key="gesture_rl_1"
+            android:title="@string/pref_gesture_rl_1" />
+        <Preference
+            android:key="gesture_rl_2"
+            android:title="@string/pref_gesture_rl_2" />
+        <SwitchPreferenceCompat
+            android:key="show_gesture_hints"
+            android:title="@string/pref_gesture_hints"
+            android:summary="@string/pref_gesture_hints_summary"
+            android:defaultValue="true" />
+    </PreferenceCategory>
+
+    <!-- One row per drawn gesture is added in code, above the "add" row. -->
+    <PreferenceCategory
+        android:key="drawn_gestures_category"
+        android:title="@string/cat_drawn_gestures">
+        <Preference
+            android:key="drawn_gesture_add"
+            android:order="1000"
+            android:title="@string/drawn_add"
+            android:summary="@string/drawn_add_summary" />
+    </PreferenceCategory>
 </PreferenceScreen>
