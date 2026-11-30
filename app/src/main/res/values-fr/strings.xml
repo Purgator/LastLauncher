@@ -245,7 +245,7 @@
     <string name="insights_notifying">%1$d applications avec notifications</string>
     <string name="insights_ranking_title">Classement actuel (top 10)</string>
     <string name="insights_no_data">pas encore de données — lancez des applications !</string>
-    <string name="insights_footer">◈ = trio actuel · ↑boost = boosté par vous · ✉ = notifications actives\nTout ce qui précède ne quitte jamais ce téléphone.</string>
+    <string name="insights_footer">◈ = trio actuel · ↑boost = boosté par vous · ✉ = notifications actives · ⊖ = points perdus par corrections\nTout ce qui précède ne quitte jamais ce téléphone.</string>
     <string name="insights_alarm_title">Prochaine alarme — sources système brutes</string>
     <string name="insights_calibration_title">Taux de réussite en usage réel</string>
     <string name="insights_calibration_global">le trio contenait l’appli lancée ~%1$d%% du temps (n=%2$d)</string>
@@ -258,7 +258,11 @@
     <string name="insights_backtest_mfu">fréquence seule</string>
     <string name="insights_backtest_lru">récence seule</string>
     <string name="insights_backtest_excluded">notifications &amp; boosts non rejouables — exclus</string>
-    <string name="insights_w_miss">pénalité trio corrigé</string>
+    <string name="insights_w_miss">pénalité par correction (proposé, écarté)</string>
+    <string name="insights_penalties_title">Corrections en vigueur</string>
+    <string name="insights_penalties_how">Balayez le trio puis ouvrez dans les 15 s une application qu’il ne montrait pas : chaque application proposée et écartée — le premier trio et chaque page balayée — perd des points, surtout quand le même contexte revient, et cela s’estompe comme les lancements. L’application ouverte gagne un bonus. Balayer sans rien lancer ne change rien, et ouvrir une application depuis une liste sans balayer ne pénalise pas le trio.</string>
+    <string name="insights_penalties_none">aucune application n’est pénalisée en ce moment</string>
+    <string name="insights_penalties_more">… et %d de plus</string>
     <string name="pref_ssid_signal">Réseau Wi-Fi comme signal de lieu</string>
     <string name="pref_ssid_signal_summary">Distinguer maison et bureau par le réseau. Nécessite la localisation précise ; seul un condensé salé du nom du réseau est stocké — jamais le nom lui-même.</string>
     <string name="ssid_needs_location">La localisation précise est nécessaire pour lire le nom du Wi-Fi</string>

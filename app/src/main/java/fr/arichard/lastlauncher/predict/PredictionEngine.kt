@@ -302,6 +302,8 @@ object PredictionEngine {
         /** Per app, [ScoreMath.hourConcentration] for the current hour (absent = 1.0). */
         val concentration: Map<String, Double>,
         val satiation: SatiationTracker,
+        /** Per app, [points taken off by its miss rows right now, rows counted]. */
+        val penalties: Map<String, DoubleArray> = emptyMap(),
     )
 
     private fun score(context: Context): Scoring {
@@ -334,12 +336,16 @@ object PredictionEngine {
         // matched and decayed exactly like the positive ones — strongest when the
         // context repeats, forgotten on the same horizon as everything else.
         // (Miss rows carry no prevPkg, so the transition term never fires.)
+        val penalties = HashMap<String, DoubleArray>(16)
         for (r in missRows) {
             val s = ScoreMath.rowScore(
                 r.ts, r.hour, r.dow, r.prevPkg, r.ctxEvent,
                 now, hourNow, weekendNow, prev, activeEvent,
             )
             scores.merge(r.pkg, -W_MISS * s, Double::plus)
+            val p = penalties.getOrPut(r.pkg) { DoubleArray(2) }
+            p[0] += W_MISS * s
+            p[1] += 1.0
         }
         // "Once a day" apps opened in the last 12 h are damped — history-derived
         // score only, never the notification/boost terms below.
@@ -361,12 +367,13 @@ object PredictionEngine {
         lastScanRows = rows.size + missRows.size
         lastScanMillis = android.os.SystemClock.elapsedRealtime() - t0
         lastSatiatedCount = satiation.satiated(now).size
-        return Scoring(scores, concentration, satiation)
+        return Scoring(scores, concentration, satiation, penalties)
     }
 
     /**
-     * Records the corrected-trio feedback: the shown [shownPkgs] were swiped away
-     * and [launchedPkg] opened within seconds. Each shown app takes a context-
+     * Records the corrected-trio feedback: the shown [shownPkgs] — the first trio
+     * and every page swiped to that did not hold the launched app — were passed
+     * over and [launchedPkg] opened within seconds. Each shown app takes a context-
      * stamped miss row, and the launched app gets one extra reinforcement row —
      * reaching past the proposal is stronger evidence than an ordinary launch.
      * Play-swipes (no launch after) must NOT be reported — the host enforces the
@@ -490,6 +497,8 @@ object PredictionEngine {
         val satiated: List<Pair<String, Long>> = emptyList(),
         /** Apps whose launches concentrate on this hour (factor > 1), sorting the swipe pages. */
         val concentration: Map<String, Double> = emptyMap(),
+        /** Apps carrying a correction penalty right now: (app, points off, corrections), heaviest first. */
+        val penalties: List<Triple<String, Double, Int>> = emptyList(),
         /** Rows the scoring pass walked (launches + misses in the window). */
         val scanRows: Int = 0,
         /** Milliseconds of the scoring pass itself, rows already in memory. */
@@ -536,6 +545,9 @@ object PredictionEngine {
                         it to (scoring.satiation.sinceLast(it, now) ?: 0L) / 60_000
                     },
                     concentration = scoring.concentration.filterValues { it > 1.05 },
+                    penalties = scoring.penalties.entries
+                        .sortedByDescending { it.value[0] }
+                        .map { Triple(it.key, it.value[0], it.value[1].toInt()) },
                     scanRows = lastScanRows,
                     scanMillis = lastScanMillis,
                     loadMillis = lastLoadMillis,

@@ -220,6 +220,25 @@ class InsightsActivity : AppCompatActivity() {
         }
         sb.append("\n")
 
+        // Corrections: which apps are paying for having been shown and passed over.
+        sb.append("§ ").append(getString(R.string.insights_penalties_title)).append("\n")
+        sb.append("  ").append(getString(R.string.insights_penalties_how)).append("\n")
+        if (s.penalties.isEmpty()) {
+            sb.append("  ").append(getString(R.string.insights_penalties_none)).append("\n")
+        }
+        for ((pkg, points, count) in s.penalties.take(PENALTY_LINES)) {
+            sb.append(
+                "  %-22s %7.2f  ×%d\n".format(java.util.Locale.US, label(pkg).take(22), -points, count)
+            )
+        }
+        if (s.penalties.size > PENALTY_LINES) {
+            sb.append("  ").append(
+                getString(R.string.insights_penalties_more, s.penalties.size - PENALTY_LINES)
+            ).append("\n")
+        }
+        sb.append("\n")
+
+        val penaltyOf = s.penalties.associate { it.first to it.second }
         sb.append("§ ").append(getString(R.string.insights_ranking_title)).append("\n")
         if (s.topScores.isEmpty()) {
             sb.append("  ").append(getString(R.string.insights_no_data)).append("\n")
@@ -231,6 +250,7 @@ class InsightsActivity : AppCompatActivity() {
                 if (pkg in s.boosted) append(" ↑boost")
                 s.notifying[pkg]?.let { append(" ✉$it") }
                 s.concentration[pkg]?.let { append(" ⌚×%.1f".format(java.util.Locale.US, it)) }
+                penaltyOf[pkg]?.let { append(" ⊖%.1f".format(java.util.Locale.US, it)) }
             }
             sb.append(
                 "  %2d. %-22s %6.2f%s\n"
@@ -242,5 +262,10 @@ class InsightsActivity : AppCompatActivity() {
         }
         sb.append("\n").append(getString(R.string.insights_footer))
         return sb.toString()
+    }
+
+    private companion object {
+        /** Penalised apps listed in full; the rest is a count. */
+        const val PENALTY_LINES = 8
     }
 }

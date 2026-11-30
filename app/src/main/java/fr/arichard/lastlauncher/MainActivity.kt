@@ -1374,10 +1374,11 @@ class MainActivity : AppCompatActivity() {
 
     private fun suggestionAt(rank: Int): AppEntry? = suggestions.getOrNull(rank)
 
-    // "Corrected trio" feedback: the trio shown before a swipe burst, and when the
-    // burst started. A launch of a different app within the window = the engine
-    // was wrong; a swipe with no launch after = the user was just playing.
-    private var preSwipeTrio: List<String> = emptyList()
+    // "Corrected trio" feedback: every trio shown during a swipe burst — the one
+    // the engine proposed first, then each page swiped to — and when the burst
+    // last moved. A launch of an app the first trio didn't hold, within the
+    // window = the engine was wrong; a swipe with no launch after = just playing.
+    private val swipedTrios = ArrayList<List<String>>()
     private var lastTrioSwipeTs = 0L
 
     // ------------------------------------------------------------- behavior
@@ -1509,14 +1510,20 @@ class MainActivity : AppCompatActivity() {
             recordTrioCalibration(entry.packageName)
             PredictionEngine.logLaunch(this, entry.packageName)
             // Swiped the trio away, then launched something it didn't contain,
-            // within seconds: the engine's pick was wrong for this moment.
+            // within seconds: the engine's pick was wrong for this moment — and so
+            // was every further page that was looked at and passed over. A page
+            // that did hold the launched app was right; it is left alone.
+            val pkg = entry.packageName
             if (lastTrioSwipeTs > 0 &&
                 System.currentTimeMillis() - lastTrioSwipeTs < TRIO_MISS_WINDOW_MS &&
-                preSwipeTrio.isNotEmpty() && entry.packageName !in preSwipeTrio
+                swipedTrios.isNotEmpty() && pkg !in swipedTrios[0]
             ) {
-                PredictionEngine.logTrioCorrection(this, preSwipeTrio, entry.packageName)
+                val passedOver = LinkedHashSet<String>()
+                for (trio in swipedTrios) if (pkg !in trio) passedOver += trio
+                PredictionEngine.logTrioCorrection(this, passedOver, pkg)
             }
             lastTrioSwipeTs = 0
+            swipedTrios.clear()
         }
         // Clear the query once we're out of sight so the return feels instant.
         binding.root.postDelayed({ resetToHome() }, 400)
@@ -2185,13 +2192,16 @@ class MainActivity : AppCompatActivity() {
         // Remember what the engine proposed before the first swipe of this burst:
         // if a different app launches within seconds, that trio was wrong.
         if (System.currentTimeMillis() - lastTrioSwipeTs > TRIO_MISS_WINDOW_MS) {
-            preSwipeTrio = suggestions.mapNotNull { it?.packageName }
+            swipedTrios.clear()
+            swipedTrios += suggestions.mapNotNull { it?.packageName }
         }
         lastTrioSwipeTs = System.currentTimeMillis()
         suggestionPage = (suggestionPage + direction + pages) % pages
         // Wrap-around window: a pool not divisible by 3 must not leave blank
         // slots on the last page (the music filter makes 12 into 11, e.g.).
         val next = (0 until 3).map { pool[(suggestionPage * 3 + it) % pool.size] }
+        // Each page swiped to is a proposal too (bounded: a burst can't outgrow the pool).
+        if (swipedTrios.size <= pages) swipedTrios += next.map { it.packageName }
         // Page direction is opposite the finger: the coin turns with the finger.
         if (prefs.animations) flipSuggestionsTo(next, -direction)
         else applySuggestions(next, animate = false)
@@ -3574,6 +3584,6 @@ class MainActivity : AppCompatActivity() {
         const val REMOVE_ZONE_DP = 120     // top/bottom depth where a drop removes
         const val REMOVE_REACH_DP = 260    // the bands start surfacing from this far
         // A launch this soon after cycling the trio counts as "the trio was wrong".
-        const val TRIO_MISS_WINDOW_MS = 8_000L
+        const val TRIO_MISS_WINDOW_MS = 15_000L
     }
 }

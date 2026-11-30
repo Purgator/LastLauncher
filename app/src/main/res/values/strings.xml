@@ -245,7 +245,7 @@
     <string name="insights_notifying">%1$d apps with notifications</string>
     <string name="insights_ranking_title">Current ranking (top 10)</string>
     <string name="insights_no_data">no data yet — launch some apps!</string>
-    <string name="insights_footer">◈ = current trio · ↑boost = boosted by you · ✉ = active notifications\nEverything above lives only on this phone.</string>
+    <string name="insights_footer">◈ = current trio · ↑boost = boosted by you · ✉ = active notifications · ⊖ = points lost to corrections\nEverything above lives only on this phone.</string>
     <string name="insights_alarm_title">Next alarm — raw system sources</string>
     <string name="insights_calibration_title">Hit rate in real use</string>
     <string name="insights_calibration_global">the trio contained your launch ~%1$d%% of the time (n=%2$d)</string>
@@ -258,7 +258,11 @@
     <string name="insights_backtest_mfu">frequency only</string>
     <string name="insights_backtest_lru">recency only</string>
     <string name="insights_backtest_excluded">notifications &amp; boosts can’t be replayed — excluded</string>
-    <string name="insights_w_miss">corrected-trio penalty</string>
+    <string name="insights_w_miss">penalty per correction (shown, passed over)</string>
+    <string name="insights_penalties_title">Corrections in effect</string>
+    <string name="insights_penalties_how">Swipe the trio away and open an app it did not show within 15 s: every app you were shown and passed over — the first trio and each page you swiped to — loses points, most when the same context returns, fading like launches do. The app you opened gets extra credit. Swiping with no launch changes nothing, and opening an app from a list without swiping does not penalise the trio.</string>
+    <string name="insights_penalties_none">no app is penalised right now</string>
+    <string name="insights_penalties_more">… and %d more</string>
     <string name="pref_ssid_signal">Wi-Fi network as a place signal</string>
     <string name="pref_ssid_signal_summary">Tell home from office by network. Needs precise location; only a salted hash of the network name is stored — never the name itself.</string>
     <string name="ssid_needs_location">Precise location is needed to read the Wi-Fi name</string>
