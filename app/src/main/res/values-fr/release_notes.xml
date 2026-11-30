@@ -1,5 +1,13 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
+    <string-array name="release_notes_1_32_0">
+        <item>🧠 Balayez le trio puis ouvrez autre chose : chaque page écartée est désormais pénalisée, pas seulement la première — et vous avez 15 s au lieu de 8</item>
+        <item>🔎 « Comment marchent les suggestions » explique les corrections et liste les apps pénalisées</item>
+        <item>🎧 La déconnexion d’un appareil Bluetooth (ou l’arrêt du Bluetooth) devient un déclencheur, par appareil</item>
+        <item>🗑️ Glisser une app jusqu’au bord haut ou bas de l’écran la retire bien — plus besoin de s’arrêter avant le bord</item>
+        <item>🧪 Nouvel interrupteur « Versions en avant-première » dans Réglages → Mises à jour pour recevoir les versions avant leur validation</item>
+    </string-array>
+
     <string-array name="release_notes_1_31_0">
         <item>📰 Cette fenêtre « Quoi de neuf » après chaque mise à jour (désactivable)</item>
     </string-array>

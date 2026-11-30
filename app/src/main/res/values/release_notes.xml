@@ -1,6 +1,14 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <!-- One array per release; register it in update/ReleaseNotes.kt. Keep EN and FR in sync. -->
+    <string-array name="release_notes_1_32_0">
+        <item>🧠 Swipe the trio away and open something else: every page you passed over is now penalised, not only the first — and you have 15 s instead of 8</item>
+        <item>🔎 “How suggestions work” now explains corrections and lists the apps paying for them</item>
+        <item>🎧 A Bluetooth device disconnecting (or Bluetooth switched off) is now a trigger, per device</item>
+        <item>🗑️ Dragging an app all the way to the top or bottom edge now removes it — no need to stop short of the edge</item>
+        <item>🧪 New “Early versions” switch in Settings → Updates to receive builds before they are confirmed stable</item>
+    </string-array>
+
     <string-array name="release_notes_1_31_0">
         <item>📰 This “What’s new” popup after each update (you can turn it off)</item>
     </string-array>
