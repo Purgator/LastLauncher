@@ -1008,6 +1008,8 @@ class MainActivity : AppCompatActivity() {
     private var dragStartY = 0f
     private var dragMaxTravel = 0f       // px; below the menu threshold = a long-press
     private var dragRemovable = false    // the payload came from a drawer list or the pin slot
+    private var dragPayload: WheelDrawer.DragPayload? = null // what the drag in flight carries
+    private var dragDropSeen = false     // a drop reached the root or the command bar
     private var dragOpenedLeft = false   // a drawer already auto-opened on that side this drag
     private var dragOpenedRight = false
     private var dragRejectedOverride = false // a consumed-but-refused drop (command bar)
@@ -1042,7 +1044,9 @@ class MainActivity : AppCompatActivity() {
                     dragRejectedOverride = false
                     dragRevealedHome = false
                     dragRevealPending = false
-                    showRemoveBands(event.localState as? WheelDrawer.DragPayload)
+                    dragPayload = event.localState as? WheelDrawer.DragPayload
+                    dragDropSeen = false
+                    showRemoveBands(dragPayload)
                     // Any app drag reveals the park slot's drop circle.
                     updateParkSpot()
                     true
@@ -1052,17 +1056,27 @@ class MainActivity : AppCompatActivity() {
                     true
                 }
                 android.view.DragEvent.ACTION_DROP -> {
+                    dragDropSeen = true
                     val payload = event.localState as? WheelDrawer.DragPayload
                     payload != null && handleLooseDrop(payload, event.x, event.y)
                 }
                 android.view.DragEvent.ACTION_DRAG_ENDED -> {
+                    // A finger carried all the way to the screen's top or bottom
+                    // edge is over the status / navigation bar — another window:
+                    // the system gives that drop to nobody and we only hear "ended,
+                    // refused". The finger left through a remove band, so it removes.
+                    val payload = dragPayload
+                    val overshot = payload != null && !event.result && !dragDropSeen &&
+                        dragRemovable && !dragIsInPlace() && inRemoveZone(dragLastY)
+                    if (overshot) removeDragged(payload!!)
                     dragInFlight = false
+                    dragPayload = null
                     finishHomeReveal()
                     binding.parkSpot.scaleX = 1f
                     binding.parkSpot.scaleY = 1f
                     hideRemoveBands()
                     updateParkSpot()
-                    onDragEnded(event.result && !dragRejectedOverride)
+                    onDragEnded(overshot || (event.result && !dragRejectedOverride))
                     true
                 }
                 else -> true
@@ -1078,6 +1092,7 @@ class MainActivity : AppCompatActivity() {
                     true
                 }
                 android.view.DragEvent.ACTION_DROP -> {
+                    dragDropSeen = true
                     val payload = event.localState as? WheelDrawer.DragPayload
                     val (x, y) = toRootCoords(v, event.x, event.y)
                     if (payload == null || !handleLooseDrop(payload, x, y)) {
