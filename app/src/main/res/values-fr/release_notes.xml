@@ -1,5 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
+    <string-array name="release_notes_1_34_1">
+        <item>🐛 Les packs d’icônes s’appliquent vraiment : lire la longue liste d’applications d’un vrai pack prenait des minutes, donc rien ne semblait se passer. Cela prend maintenant environ une seconde</item>
+        <item>✅ Chaque liste de choix marque le choix actuel d’un ✓ à la couleur d’accent, et la ligne Pack d’icônes indique combien de vos applications le pack couvre — ou que le pack n’a pas pu être lu</item>
+    </string-array>
+
     <string-array name="release_notes_1_34_0">
         <item>🎨 Packs d’icônes : Réglages → Apparence → Pack d’icônes liste les packs installés sur le téléphone (le format habituel Nova / ADW) et en applique un partout — suggestions, recherche, tiroirs</item>
         <item>📅 Une application d’agenda affiche la date du jour quand le pack le prévoit ; les applications que le pack ne connaît pas gardent leur icône, habillée au style du pack</item>

@@ -1,6 +1,11 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <!-- One array per release; register it in update/ReleaseNotes.kt. Keep EN and FR in sync. -->
+    <string-array name="release_notes_1_34_1">
+        <item>🐛 Icon packs now really apply: reading a real pack’s long list of apps took minutes, so nothing seemed to happen. It now takes about a second</item>
+        <item>✅ Every picker marks the current choice with a ✓ in your accent color, and the Icon pack line says how many of your apps the pack covers — or that the pack could not be read</item>
+    </string-array>
+
     <string-array name="release_notes_1_34_0">
         <item>🎨 Icon packs: Settings → Appearance → Icon pack lists the packs installed on your phone (the usual Nova / ADW format) and applies one everywhere — suggestions, search, drawers</item>
         <item>📅 A calendar app shows today’s date when the pack provides it; apps the pack does not know keep their own icon, dressed in the pack’s style</item>

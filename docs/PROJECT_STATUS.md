@@ -16,7 +16,7 @@ ending the conversation — that's the whole point of the file.
 A one-page Android launcher (single Kotlin module, no third-party runtime
 deps) that predicts the user's next app from on-device usage patterns and
 puts three guesses under the thumb. Built conversationally over ~3 months
-(first commit 2026-07-11), currently at **v1.34.0**. Owner tests
+(first commit 2026-07-11), currently at **v1.34.1**. Owner tests
 on a **Pixel 8 Pro, English system language**. The dev machine has an API 34
 emulator (see `CLAUDE.md` → Environment) for flows that can be scripted; touch
 feel and anything Pixel-specific still needs the owner's confirmation in a
@@ -356,7 +356,22 @@ later message.
   never retried on resume. Calendar icons rebuild when the day moves
   (`DATE_CHANGED` + a check on resume), those apps only.
 
-## Current state (as of v1.34.0)
+- **Icon packs did nothing on the phone (v1.34.1, pre-release 2026-12-21)**: the
+  owner tried two real packs on 1.34.0 and saw no change. Cause: `AppFilter.parse`
+  walked the filter with `Regex.findAll`, which on Android builds a new matcher
+  per match and copies the whole input each time — quadratic. The 10-line test
+  pack hid it; a 20 000-item / 3 MB filter (real pack size) kept the repo
+  executor busy for minutes on the emulator, and a second pick queued behind it.
+  Now one forward `indexOf` scan (the JVM does not show the cost, so the unit test
+  only guards correctness on a pack-sized input — **test packs at real size on the
+  emulator**: `genfilter`-style 20 000 items applies in about a second). Also:
+  the Icon pack summary reports what happened (`AppRepository.iconPackStatus`:
+  applying… / could not be read / no icon for your apps / N of M apps), every
+  single-choice `AppPickerDialog` marks the current row (accent ✓ + bold label,
+  scrolled into view), and the asset reader falls back to `res/xml` when the
+  asset yields nothing. Not yet confirmed on the phone with the two real packs.
+
+## Current state (as of v1.34.1)
 
 - **Toolchain**: JDK 25 (Temurin, `C:/dev/tools/jdk-25`, user `JAVA_HOME`) /
   Gradle 9.5.1 / AGP 8.13.2 / Kotlin 2.2.21. App still targets Java 17
