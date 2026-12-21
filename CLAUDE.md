@@ -59,10 +59,19 @@ before touching code.
   gitignored (copied from the AdBlocker4Android sibling repo, alias `adblocker`).
   Never commit them, never print their contents. `assembleRelease` signs
   automatically when they exist. Auto-update requires the same key forever.
-- **No emulator/device on this machine.** Verification = compile + unit tests +
-  lint + reasoning. The owner tests on a **Pixel 8 Pro** (system language English)
-  and reports back — earlier notes blaming MIUI quirks were wrong, it was never a
-  Xiaomi. Be explicit in your summary about what could not be exercised.
+- **Emulator, no physical device.** An API 34 x86_64 AVD named `shots` lives
+  with the SDK in the AdBlocker4Android sibling repo — outside the default AVD
+  folder, so `emulator -list-avds` shows nothing until
+  `ANDROID_AVD_HOME=C:/dev/Perso/AdBlocker4Android/.tools/avd` is set. Start it
+  headless and throwaway: `emulator -avd shots -read-only -no-window -no-audio
+  -no-boot-anim -no-snapshot` (`-read-only` keeps the other project's AVD
+  untouched), then drive it with `adb` (`install`, `input`, `screencap`).
+  `tools/build_test_icon_pack.sh` builds a tiny icon pack to install next to the
+  debug APK. Use it for anything scriptable; gesture feel, haptics and
+  Pixel-specific behavior stay unverifiable here. The owner tests on a
+  **Pixel 8 Pro** (system language English) and reports back — earlier notes
+  blaming MIUI quirks were wrong, it was never a Xiaomi. Be explicit in your
+  summary about what could not be exercised.
 
 ## Commands
 
@@ -107,9 +116,9 @@ perfect per-commit compilability impractical — prioritize a readable history.
 | `MainActivity.kt` | The home screen: all gestures/touch routing, suggestions trio + swipe-to-cycle, drawers wiring, ticker, weather, status line, new-app spotlight, drag & drop lifecycle. Big by design — it *is* the launcher. |
 | `LauncherApp.kt` | Application: repo bootstrap, package-change receiver (feeds new-app spotlight), context-signal registration. |
 | `apps/PinShortcutActivity.kt` | Toast-and-finish handler for `CONFIRM_PIN_SHORTCUT`. Exists so `ShortcutManager.isRequestPinShortcutSupported()` is true while we're the home app — Chrome checks that before offering to install a PWA at all. We don't render pinned shortcuts (installed PWAs are WebAPKs = normal apps); don't remove it. |
-| `apps/AppRepository.kt` | In-memory app catalog + icon cache, loaded/refreshed off-thread; fuzzy search (prefix > word > initials > substring > subsequence > package tokens). UI reads immutable snapshots. Icons come from the chosen pack when one is set (`apps/IconPacks.kt`). |
-| `apps/AppFilter.kt` | Pure ADW/Nova `appfilter.xml` parser (unit-tested): component and package mappings, calendar prefixes, iconback/mask/upon, scale. |
-| `apps/IconPacks.kt` | Discovers installed packs by the standard theme actions, loads `assets/appfilter.xml` or `res/xml/appfilter.xml`, resolves one activity to a pack drawable or a composed unthemed icon. |
+| `apps/AppRepository.kt` | In-memory app catalog + icon cache, loaded/refreshed off-thread; fuzzy search (prefix > word > initials > substring > subsequence > package tokens). UI reads immutable snapshots. Icons come from the chosen pack when one is set (`apps/IconPacks.kt`). Icon cache rules: a package change rebuilds that package's icons only (all of them only when it is the pack itself), rebuilt icons are swapped in place — never clear the cache wholesale — and listeners hear once per batch, never per icon (each call recomputes the trio). |
+| `apps/AppFilter.kt` | Pure ADW/Nova `appfilter.xml` parser (unit-tested): component and package mappings, calendar prefixes, iconback/mask/upon, scale. `Parsed.drawableNames` is THE lookup order (calendar day → component → package); production and tests both go through it. |
+| `apps/IconPacks.kt` | Discovers installed packs by the standard theme actions, loads `assets/appfilter.xml` or `res/xml/appfilter.xml`, resolves one activity to a pack drawable or a composed unthemed icon (back, then the system icon cut by the mask on its own layer, then the overlay). `LoadedIconPack` is used from the repo executor only. |
 | `predict/PredictionEngine.kt` | The "launcher memory". Scores = recency-decayed launches × hour/day-type match + Markov transition + context trigger + notification bonus + user boost − context-matched miss rows (corrected trios) − just-used penalty − once-a-day satiation (`Satiation.kt`). The trio is the plain top 3; the swipe pages behind it are re-sorted by score × hour concentration (`ScoreMath.rerankPages`). All weights are named constants in `ScoreMath`. `snapshot()` powers the insights screen; `exportData()` dumps everything to a shareable JSON. |
 | `predict/Satiation.kt` | `SatiationTracker` (pure, unit-tested): per-app repeat rate = launches followed by the same app 45 min–12 h later (rebounds inside the crush window stay open, < 5 s reinforcement rows skipped). Rate ≤ 0.2 over ≥ 10 settled launches → ×0.25 while 45 min < elapsed < 12 h. Fed by the engine's scan and by the backtester's fold; damps the history score only, never notification/boost terms. |
 | `predict/UsageDb.kt` | SQLite log of launches + misses (corrected-trio rows), both context-stamped; schema 3 adds a `state` column (ambient snapshot). Bounded: rows older than `RETENTION_DAYS` (= the 60-day scoring horizon) are pruned, count belts at 5000 / 1500 on top, `VACUUM` once ≥ 64 pages are free; housekeeping runs on first open per process and every 200 inserts, and sweeps uninstalled packages (skipped if > 10 read as absent). The engine keeps the window's rows in memory (loaded once per process, appended on insert, dropped by any delete) — scoring never re-reads disk; the scoring projection skips `state`. Never leaves the device unless the user exports. |

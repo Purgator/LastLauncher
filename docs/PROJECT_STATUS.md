@@ -17,10 +17,10 @@ A one-page Android launcher (single Kotlin module, no third-party runtime
 deps) that predicts the user's next app from on-device usage patterns and
 puts three guesses under the thumb. Built conversationally over ~3 months
 (first commit 2026-07-11), currently at **v1.33.1**. Owner tests
-on a **Pixel 8 Pro, English system language** — no emulator/device available
-in the dev environment, so verification is always compile + unit tests +
-lint + reasoning, with real-device confirmation coming back from the owner
-in a later message.
+on a **Pixel 8 Pro, English system language**. The dev machine has an API 34
+emulator (see `CLAUDE.md` → Environment) for flows that can be scripted; touch
+feel and anything Pixel-specific still needs the owner's confirmation in a
+later message.
 
 ## Timeline (condensed — see `git log` for full detail)
 
@@ -339,16 +339,22 @@ in a later message.
   shows once precise location is granted (location services must be ON too),
   and that `bt:` tokens appear in Insights' "trigger" line on a connect.
 
-- **Icon packs (unreleased, branch `cursor/icon-packs-2496`)**: Settings → Appearance
-  picks an installed ADW/Nova/GO-style pack. `AppFilter` parses `appfilter.xml`
-  (unit-tested). `AppRepository` owns the loaded pack and the icon cache, so every
-  `repo.icon()` caller (trio, drawers, search, slots, pickers) updates together.
+- **Icon packs (unreleased)**: Settings → Appearance picks an installed
+  ADW/Nova/GO-style pack. Contributed as a pull request (the repo's first), then
+  reworked locally before landing. `AppFilter` parses `appfilter.xml` and owns the
+  lookup order (`Parsed.drawableNames`, unit-tested); `AppRepository` owns the
+  loaded pack and the icon cache, so every `repo.icon()` caller updates together.
   Unmapped apps keep the system icon, composed with iconback/mask/upon when the
-  pack ships them. Calendar prefixes refresh on `DATE_CHANGED`. The chosen package
-  is backed up. Verified on an API 34 emulator with a local test pack: Settings
-  used the mapped icon, Calendar used the day-20 drawable, other apps used the
-  composed icon, Appearance listed the pack, and choosing System icons restored
-  the stock trio. Not yet tried on the Pixel.
+  pack ships them (the mask cuts the app icon only, never the back). The chosen
+  package is backed up; a pack that is not installed keeps the preference and
+  shows system icons until it comes back. **Cache rules, each of them a
+  regression in the first draft — keep them**: a package change rebuilds only
+  that package's icons (and everything only when the package IS the pack); a
+  rebuild swaps icons in place, the cache is never cleared wholesale (blank
+  frames); listeners are notified once per batch, never per icon
+  (`onAppsChanged` recomputes the trio and resets its page); a missing pack is
+  never retried on resume. Calendar icons rebuild when the day moves
+  (`DATE_CHANGED` + a check on resume), those apps only.
 
 ## Current state (as of v1.33.1)
 
@@ -468,10 +474,9 @@ in a later message.
 
 - Fresh shell already has `JAVA_HOME` pointed at Temurin 25; only a shell
   that predates 2026-09-08's setup needs a manual export.
-- No Android emulator/device available here; all verification is
-  build+test+lint+reasoning, with the owner confirming on-device afterward.
-  Setting up an emulator was discussed but deferred — the owner said they'll
-  handle disk cleanup for it "later," not now.
+- No physical device here. An API 34 emulator (AVD `shots`, kept in the
+  AdBlocker4Android sibling repo) covers scriptable checks since 2026-12-21;
+  gesture feel and Pixel-specific behavior still wait for the owner on-device.
 - Signing keystore is reused from the sibling `AdBlocker4Android` repo
   (gitignored, never printed). Release asset must be named exactly
   `LastLauncher.apk`, tag `vX.Y.Z` matching `versionName`.
