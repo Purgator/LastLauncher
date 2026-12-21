@@ -3,7 +3,6 @@ package fr.arichard.lastlauncher
 import fr.arichard.lastlauncher.apps.AppFilter
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
-import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -20,11 +19,14 @@ class AppFilterTest {
             """.trimIndent()
         )
         assertEquals(
-            "chrome",
-            parsed.drawableName("com.android.chrome", "com.google.android.apps.chrome.Main", 1),
+            listOf("chrome"),
+            parsed.drawableNames("com.android.chrome", "com.google.android.apps.chrome.Main", 1),
         )
-        assertEquals("example", parsed.drawableName("com.example.app", "com.example.app.Other", 1))
-        assertNull(parsed.drawableName("com.missing", "Main", 1))
+        assertEquals(
+            listOf("example"),
+            parsed.drawableNames("com.example.app", "com.example.app.Other", 1),
+        )
+        assertTrue(parsed.drawableNames("com.missing", "Main", 1).isEmpty())
     }
 
     @Test
@@ -37,14 +39,17 @@ class AppFilterTest {
             </resources>
             """.trimIndent()
         )
+        // The static mapping stays as the fallback for a day the pack does not ship.
         assertEquals(
-            "calendar_9",
-            parsed.drawableName(
+            listOf("calendar_9", "calendar_09", "calendar_static"),
+            parsed.drawableNames(
                 "com.google.android.calendar",
                 "com.android.calendar.LaunchActivity",
                 9,
             ),
         )
+        assertTrue(parsed.isCalendar("com.google.android.calendar", "com.android.calendar.LaunchActivity"))
+        assertFalse(parsed.isCalendar("com.google.android.calendar", "com.android.calendar.Other"))
         assertEquals(listOf("calendar_9", "calendar_09"), AppFilter.calendarDrawableNames("calendar_", 9))
         assertEquals(listOf("calendar_19"), AppFilter.calendarDrawableNames("calendar_", 19))
     }
@@ -79,9 +84,33 @@ class AppFilterTest {
             </resources>
             """.trimIndent()
         )
-        assertEquals("foo", parsed.drawableName("com.foo", "com.foo.Main", 1))
+        assertEquals(listOf("foo"), parsed.drawableNames("com.foo", "com.foo.Main", 1))
         assertEquals(1f, parsed.scale)
         assertFalse(parsed.hasComposition)
+    }
+
+    @Test
+    fun componentMappingComesBeforeThePackageOne() {
+        val parsed = AppFilter.parse(
+            """
+            <resources>
+              <item component="ComponentInfo{com.foo}" drawable="foo_any"/>
+              <item component="ComponentInfo{com.foo/com.foo.Main}" drawable="foo_main"/>
+              <calendar component="ComponentInfo{com.cal}" prefix="cal_"/>
+            </resources>
+            """.trimIndent()
+        )
+        assertEquals(listOf("foo_main", "foo_any"), parsed.drawableNames("com.foo", "com.foo.Main", 1))
+        assertEquals(listOf("cal_31"), parsed.drawableNames("com.cal", "com.cal.Any", 31))
+        assertTrue(parsed.isCalendar("com.cal", "com.cal.Any"))
+    }
+
+    @Test
+    fun readsSingleQuotedAttributes() {
+        val parsed = AppFilter.parse(
+            "<resources><item component='ComponentInfo{com.foo/com.foo.Main}' drawable='foo'/></resources>"
+        )
+        assertEquals(listOf("foo"), parsed.drawableNames("com.foo", "com.foo.Main", 1))
     }
 
     @Test

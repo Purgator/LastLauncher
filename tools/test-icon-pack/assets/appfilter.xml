@@ -6,4 +6,6 @@
     <scale factor="0.65" />
     <item component="ComponentInfo{com.android.settings/com.android.settings.Settings}" drawable="mapped_settings" />
     <calendar component="ComponentInfo{com.google.android.calendar/com.android.calendar.AllInOneActivity}" prefix="calendar_" />
+    <!-- AOSP calendar (emulator images), package-only form. -->
+    <calendar component="ComponentInfo{com.android.calendar}" prefix="calendar_" />
 </resources>

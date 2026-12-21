@@ -53,7 +53,7 @@ class LauncherApp : Application() {
                 if (intent.action == Intent.ACTION_PACKAGE_FULLY_REMOVED) {
                     intent.data?.schemeSpecificPart?.let { PredictionEngine.forgetPackage(context, it) }
                 }
-                repo.load()
+                repo.load(intent.data?.schemeSpecificPart)
             }
         }
         val filter = IntentFilter().apply {

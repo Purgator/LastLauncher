@@ -2494,13 +2494,7 @@ class MainActivity : AppCompatActivity() {
             return
         }
         container.visibility = View.VISIBLE
-        val drawable = repo.icon(entry)
-        // A miss means the pack icon is still loading. Keep the icon already
-        // shown for this same app; a different app must not inherit it.
-        if (drawable != null || icon.tag != entry.componentKey) {
-            icon.setImageDrawable(drawable)
-        }
-        icon.tag = entry.componentKey
+        icon.setImageDrawable(repo.icon(entry))
         label.text = entry.label
         val count = badgeFor(entry.packageName)
         badge.visibility = if (count > 0) View.VISIBLE else View.GONE
@@ -2524,7 +2518,6 @@ class MainActivity : AppCompatActivity() {
     private fun onAppsChanged() {
         refreshSuggestions()
         updateNewAppSpot()
-        refreshOpenDrawers()
         if (binding.results.visibility == View.VISIBLE) {
             onQueryChanged(binding.searchInput.text.toString())
         }

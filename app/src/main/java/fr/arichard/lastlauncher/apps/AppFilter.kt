@@ -4,7 +4,7 @@ package fr.arichard.lastlauncher.apps
  * Parsed ADW/Nova `appfilter.xml`. Pure: no Android types, so unit tests can
  * feed it the same strings a pack ships in assets or `res/xml`.
  *
- * Lookup order for one launchable activity:
+ * Lookup order for one launchable activity ([Parsed.drawableNames]):
  * 1. calendar prefix for today's day of month
  * 2. exact `package/activity`
  * 3. package-only mapping (activity omitted in the filter)
@@ -24,13 +24,29 @@ object AppFilter {
         val hasComposition: Boolean
             get() = iconBacks.isNotEmpty() || iconMask != null || iconUpon != null
 
-        fun drawableName(packageName: String, activityName: String, dayOfMonth: Int): String? {
-            val key = "$packageName/$activityName"
-            calendarPrefixByComponent[key]?.let { return calendarDrawable(it, dayOfMonth) }
-            calendarPrefixByPackage[packageName]?.let { return calendarDrawable(it, dayOfMonth) }
-            byComponent[key]?.let { return it }
-            return byPackage[packageName]
+        fun isCalendar(packageName: String, activityName: String): Boolean =
+            calendarPrefix(packageName, activityName) != null
+
+        /**
+         * Drawable names to try for one activity, best first: today's calendar
+         * drawable (unpadded, then zero-padded), the exact component mapping, the
+         * package-only mapping. The caller takes the first one the pack really
+         * ships — a calendar prefix whose day drawable is absent falls through
+         * to the static mapping.
+         */
+        fun drawableNames(packageName: String, activityName: String, dayOfMonth: Int): List<String> {
+            val names = ArrayList<String>(4)
+            calendarPrefix(packageName, activityName)?.let {
+                names.addAll(calendarDrawableNames(it, dayOfMonth))
+            }
+            byComponent["$packageName/$activityName"]?.let { names.add(it) }
+            byPackage[packageName]?.let { names.add(it) }
+            return names
         }
+
+        private fun calendarPrefix(packageName: String, activityName: String): String? =
+            calendarPrefixByComponent["$packageName/$activityName"]
+                ?: calendarPrefixByPackage[packageName]
     }
 
     fun parse(xml: String): Parsed {
@@ -116,9 +132,6 @@ object AppFilter {
         return if (plain == padded) listOf(plain) else listOf(plain, padded)
     }
 
-    fun calendarDrawable(prefix: String, dayOfMonth: Int): String =
-        calendarDrawableNames(prefix, dayOfMonth).first()
-
     /**
      * `ComponentInfo{pkg/cls}`, `{pkg/cls}`, or `pkg/cls`. A leading `.` on the
      * activity is expanded with the package. Activity may be omitted.
@@ -147,7 +160,8 @@ object AppFilter {
     private fun attrsOf(raw: String): Map<String, String> {
         val out = LinkedHashMap<String, String>()
         for (match in ATTR.findAll(raw)) {
-            out[match.groupValues[1]] = match.groupValues[2]
+            // Group 2 = a "double-quoted" value, group 3 = a 'single-quoted' one.
+            out[match.groupValues[1]] = match.groups[2]?.value ?: match.groupValues[3]
         }
         return out
     }
@@ -157,5 +171,5 @@ object AppFilter {
         """<(item|calendar|iconback|iconmask|iconupon|scale)\b([^>]*)/?>""",
         setOf(RegexOption.IGNORE_CASE),
     )
-    private val ATTR = Regex("""([A-Za-z_:][\w:.-]*)\s*=\s*"([^"]*)"""")
+    private val ATTR = Regex("""([A-Za-z_:][\w:.-]*)\s*=\s*(?:"([^"]*)"|'([^']*)')""")
 }

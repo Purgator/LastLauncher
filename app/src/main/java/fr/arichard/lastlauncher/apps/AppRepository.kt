@@ -30,34 +30,33 @@ class AppRepository(private val context: Context) {
     private val iconCache = ConcurrentHashMap<String, Drawable>()
     private val iconLoads = ConcurrentHashMap.newKeySet<String>()
     private val listeners = CopyOnWriteArrayList<() -> Unit>()
-    private val iconNotify = Runnable { listeners.forEach { it() } }
     private val executor = Executors.newSingleThreadExecutor { r ->
         Thread(r, "app-repo").apply { priority = Thread.NORM_PRIORITY - 1 }
     }
     private val mainHandler = Handler(Looper.getMainLooper())
 
-    /** Package of the pack last applied to [iconCache]; empty = system icons. */
-    @Volatile
-    private var appliedPack: String = ""
+    // Icon-pack state: written on the repo executor only.
 
-    @Volatile
+    /** Package the cached icons were built with; "" = system icons, null = not read yet. */
+    private var appliedPack: String? = null
     private var loadedPack: LoadedIconPack? = null
 
-    @Volatile
+    /** Day of month the calendar icons were built for. */
     private var loadedDay: Int = 0
-
-    /** Bumped whenever [iconCache] is cleared, so a load that started earlier cannot refill it. */
-    @Volatile
-    private var iconGeneration: Int = 0
 
     fun addListener(listener: () -> Unit) = listeners.add(listener)
     fun removeListener(listener: () -> Unit) = listeners.remove(listener)
 
-    /** Reloads the app list in the background and notifies listeners on the main thread. */
-    fun load() {
+    /**
+     * Reloads the app list in the background and notifies listeners on the main thread.
+     * [changedPackage] is the package a package broadcast was about: its icons are
+     * rebuilt (an update may ship a new one), and when it is the chosen icon pack
+     * the pack is re-read and every icon rebuilt.
+     */
+    fun load(changedPackage: String? = null) {
         executor.execute {
             try {
-                reload()
+                reload(changedPackage)
             } catch (e: Exception) {
                 Log.w(TAG, "App list load failed", e)
             }
@@ -65,24 +64,25 @@ class AppRepository(private val context: Context) {
     }
 
     /**
-     * Re-reads the chosen icon pack when the preference changed (settings picker,
-     * backup import). No-op when the same pack is already applied.
+     * Applies the chosen icon pack when the preference changed (settings picker,
+     * backup import). No-op while the same choice is already applied — a pack that
+     * is not installed included: its return arrives as a package change.
      */
     fun syncIconPack() {
         executor.execute {
             try {
                 val wanted = Prefs(context).iconPackPackage
-                val packMissing = wanted.isNotEmpty() && loadedPack == null
-                if (wanted == appliedPack && !packMissing) return@execute
+                if (appliedPack == null || wanted == appliedPack) return@execute
                 applyPack(wanted)
-                rewarmIcons()
+                rebuildIcons(apps)
+                notifyListeners()
             } catch (e: Exception) {
                 Log.w(TAG, "Icon pack sync failed", e)
             }
         }
     }
 
-    /** Calendar packs change drawable at local midnight. */
+    /** Calendar icons follow the date: rebuilds those, and only when the day moved. */
     fun refreshCalendarIcons() {
         executor.execute {
             try {
@@ -91,14 +91,17 @@ class AppRepository(private val context: Context) {
                 val day = LocalDate.now().dayOfMonth
                 if (day == loadedDay) return@execute
                 loadedDay = day
-                rewarmIcons()
+                val dated = apps.filter { pack.isCalendar(it) }
+                if (dated.isEmpty()) return@execute
+                rebuildIcons(dated)
+                notifyListeners()
             } catch (e: Exception) {
                 Log.w(TAG, "Calendar icon refresh failed", e)
             }
         }
     }
 
-    private fun reload() {
+    private fun reload(changedPackage: String?) {
         val pm = context.packageManager
         val intent = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)
         val resolved = pm.queryIntentActivities(intent, 0)
@@ -109,11 +112,26 @@ class AppRepository(private val context: Context) {
         }.distinctBy { it.componentKey }
             .sortedBy { it.normalizedLabel }
         apps = list
-        applyPack(Prefs(context).iconPackPackage)
-        iconGeneration++
-        iconCache.clear()
-        mainHandler.post { listeners.forEach { it() } }
-        warmIcons(list)
+        iconCache.keys.retainAll(list.map { it.componentKey }.toSet())
+        notifyListeners()
+        val wanted = Prefs(context).iconPackPackage
+        if (wanted != appliedPack || (wanted.isNotEmpty() && wanted == changedPackage)) {
+            // First load, or the pack itself was installed / updated / removed.
+            applyPack(wanted)
+            rebuildIcons(list)
+        } else {
+            if (changedPackage != null) {
+                rebuildIcons(list.filter { it.packageName == changedPackage })
+            }
+            // Warm the icon cache so scrolling the list never hits the PackageManager.
+            for (entry in list) {
+                if (!iconCache.containsKey(entry.componentKey)) loadIcon(entry)
+            }
+        }
+        notifyListeners()
+    }
+
+    private fun notifyListeners() {
         mainHandler.post { listeners.forEach { it() } }
     }
 
@@ -123,24 +141,24 @@ class AppRepository(private val context: Context) {
         loadedDay = LocalDate.now().dayOfMonth
     }
 
-    private fun rewarmIcons() {
-        iconGeneration++
-        iconCache.clear()
-        mainHandler.post { listeners.forEach { it() } }
-        warmIcons(apps)
-        mainHandler.post { listeners.forEach { it() } }
-    }
-
-    private fun warmIcons(list: List<AppEntry>) {
-        for (entry in list) {
-            if (!iconCache.containsKey(entry.componentKey)) loadIcon(entry)
+    /**
+     * Builds the icons of [entries] again and swaps each one in place, so the UI
+     * keeps showing the previous icon until its replacement is ready (no blank
+     * frame). The caller notifies once when the batch is done.
+     */
+    private fun rebuildIcons(entries: List<AppEntry>) {
+        for (entry in entries) {
+            val icon = buildIcon(entry)
+            if (icon != null) iconCache[entry.componentKey] = icon
+            else iconCache.remove(entry.componentKey)
         }
     }
 
     /**
-     * A drawable the caller may bind to one view, or null while the load is in
-     * flight. Each call returns its own instance: one Drawable cannot be shown
-     * by two ImageViews at once.
+     * A drawable the caller may bind to one view, or null if not warmed yet (an
+     * async load is then kicked off). Each call returns its own instance: pack
+     * drawables are arbitrary, and one without an intrinsic size takes the bounds
+     * of whichever ImageView laid it out last.
      */
     fun icon(entry: AppEntry): Drawable? {
         iconCache[entry.componentKey]?.let { return copyIcon(it) }
@@ -156,30 +174,24 @@ class AppRepository(private val context: Context) {
         return null
     }
 
-    /** Loads (and caches) an icon; call from the repo executor only. */
-    private fun loadIcon(entry: AppEntry): Drawable? {
-        iconCache[entry.componentKey]?.let { return it }
-        val generation = iconGeneration
-        return try {
-            val pm = context.packageManager
-            val system = pm.getActivityIcon(
-                android.content.ComponentName(entry.packageName, entry.activityName)
-            )
-            val pack = loadedPack
-            val icon = if (pack != null) pack.resolve(entry, system, loadedDay) else system
-            if (generation != iconGeneration) return null
-            iconCache[entry.componentKey] = icon
-            mainHandler.removeCallbacks(iconNotify)
-            mainHandler.post(iconNotify)
-            icon
-        } catch (e: Exception) {
-            Log.w(TAG, "Icon load failed for ${entry.componentKey}", e)
-            null
-        }
+    /** Loads (and caches) an icon unless it is cached already; repo executor only. */
+    private fun loadIcon(entry: AppEntry) {
+        if (iconCache.containsKey(entry.componentKey)) return
+        buildIcon(entry)?.let { iconCache[entry.componentKey] = it }
+    }
+
+    /** The icon of [entry] under the applied pack; repo executor only. */
+    private fun buildIcon(entry: AppEntry): Drawable? = try {
+        val system = context.packageManager.getActivityIcon(
+            android.content.ComponentName(entry.packageName, entry.activityName)
+        )
+        loadedPack?.resolve(entry, system, loadedDay) ?: system
+    } catch (e: Exception) {
+        null
     }
 
     private fun copyIcon(icon: Drawable): Drawable =
-        icon.constantState?.newDrawable(context.resources)?.mutate() ?: icon
+        icon.constantState?.newDrawable(context.resources) ?: icon
 
     fun visibleApps(hidden: Set<String>): List<AppEntry> =
         apps.filter { it.packageName !in hidden }

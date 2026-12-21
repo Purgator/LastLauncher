@@ -8,7 +8,8 @@ SRC="$ROOT/tools/test-icon-pack"
 OUT="$SRC/build"
 SDK="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-}}"
 if [ -z "$SDK" ] && [ -f "$ROOT/local.properties" ]; then
-  SDK="$(sed -n 's/^sdk.dir=//p' "$ROOT/local.properties")"
+  # local.properties escapes the Windows drive colon (C\:): undo it.
+  SDK="$(sed -n 's/^sdk.dir=//p' "$ROOT/local.properties" | tr -d '\\\r')"
 fi
 if [ -z "$SDK" ]; then
   echo "Set ANDROID_HOME or sdk.dir in local.properties" >&2
@@ -20,12 +21,17 @@ ANDROID_JAR="$SDK/platforms/android-34/android.jar"
 AAPT2="$BUILD_TOOLS/aapt2"
 ZIPALIGN="$BUILD_TOOLS/zipalign"
 APKSIGNER="$BUILD_TOOLS/apksigner"
+[ -f "$APKSIGNER.bat" ] && APKSIGNER="$APKSIGNER.bat"   # Windows
+KEYTOOL="keytool"
+[ -n "${JAVA_HOME:-}" ] && KEYTOOL="$JAVA_HOME/bin/keytool"
+PYTHON="python3"
+python3 -c "" >/dev/null 2>&1 || PYTHON="python"        # Windows: python3 may be a store stub
 
 KEYSTORE="$ROOT/tools/test-icon-pack/debug.keystore"
 rm -rf "$OUT"
 mkdir -p "$OUT/compiled" "$OUT/apk" "$OUT/res/drawable"
 
-python3 - "$OUT/res/drawable" <<'PY'
+"$PYTHON" - "$OUT/res/drawable" <<'PY'
 import struct, zlib, sys, os
 out = sys.argv[1]
 
@@ -48,7 +54,9 @@ def circle(size, fill, bg=(0, 0, 0, 0)):
 
 write_png(os.path.join(out, "pack_icon.png"), 96, circle(96, (255, 0, 170, 255)))
 write_png(os.path.join(out, "mapped_settings.png"), 192, circle(192, (255, 0, 170, 255)))
-write_png(os.path.join(out, "iconback.png"), 192, circle(192, (20, 20, 20, 255)))
+# A full square, larger than the mask's hole: the mask must cut the app icon
+# only, so the square has to come out whole.
+write_png(os.path.join(out, "iconback.png"), 192, lambda x, y: bytes((20, 20, 20, 255)))
 write_png(os.path.join(out, "iconupon.png"), 192, lambda x, y: bytes((255, 220, 0, 180) if y < 18 else (0, 0, 0, 0)))
 # Opaque outside the circle so DST_OUT punches the icon to a circle.
 def mask(x, y):
@@ -56,7 +64,6 @@ def mask(x, y):
     d = ((x - cx) ** 2 + (y - cy) ** 2) ** 0.5
     return bytes((255, 255, 255, 255) if d > 90 else (0, 0, 0, 0))
 write_png(os.path.join(out, "iconmask.png"), 192, mask)
-write_png(os.path.join(out, "calendar_1.png"), 192, circle(192, (0, 200, 255, 255)))
 for day in range(1, 32):
     write_png(os.path.join(out, f"calendar_{day}.png"), 192, circle(192, (0, 80 + day * 5, 255, 255)))
 PY
@@ -74,7 +81,7 @@ PY
 "$ZIPALIGN" -f 4 "$OUT/apk/unsigned.apk" "$OUT/apk/aligned.apk"
 
 if [ ! -f "$KEYSTORE" ]; then
-  keytool -genkeypair -keystore "$KEYSTORE" -storepass android -keypass android \
+  "$KEYTOOL" -genkeypair -keystore "$KEYSTORE" -storepass android -keypass android \
     -alias androiddebugkey -keyalg RSA -keysize 2048 -validity 10000 \
     -dname "CN=Test Icon Pack,O=LastLauncher,C=US" >/dev/null
 fi

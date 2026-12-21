@@ -7,13 +7,13 @@ import android.content.res.Resources
 import android.content.res.XmlResourceParser
 import android.graphics.Bitmap
 import android.graphics.Canvas
+import android.graphics.Paint
 import android.graphics.PorterDuff
 import android.graphics.PorterDuffXfermode
 import android.graphics.drawable.BitmapDrawable
 import android.graphics.drawable.Drawable
 import android.util.Log
 import org.xmlpull.v1.XmlPullParser
-import java.time.LocalDate
 
 /**
  * Installed icon packs and the drawables they supply. Discovery and resource
@@ -74,6 +74,8 @@ object IconPacks {
             val res = pm.getResourcesForApplication(packageName)
             val parsed = readFilter(res, packageName) ?: return null
             LoadedIconPack(packageName, parsed, res, context.resources)
+        } catch (e: PackageManager.NameNotFoundException) {
+            null // not installed (any more): expected, system icons until it returns
         } catch (e: Exception) {
             Log.w(TAG, "Could not load icon pack $packageName", e)
             null
@@ -90,9 +92,17 @@ object IconPacks {
         }
     }
 
+    /** Existence only: parsing a big pack's filter just to list it made the picker lag. */
     private fun hasAppFilter(pm: PackageManager, packageName: String): Boolean = try {
         val res = pm.getResourcesForApplication(packageName)
-        readFilter(res, packageName) != null
+        res.getIdentifier("appfilter", "xml", packageName) != 0 || assetExists(res)
+    } catch (e: Exception) {
+        false
+    }
+
+    private fun assetExists(res: Resources): Boolean = try {
+        res.assets.open("appfilter.xml").close()
+        true
     } catch (e: Exception) {
         false
     }
@@ -141,6 +151,7 @@ object IconPacks {
     private const val TAG = "IconPacks"
 }
 
+/** One pack, read once. Not thread-safe: [AppRepository]'s executor is its only caller. */
 class LoadedIconPack(
     val packageName: String,
     val filter: AppFilter.Parsed,
@@ -148,32 +159,29 @@ class LoadedIconPack(
     private val hostResources: Resources,
 ) {
     private val drawableCache = HashMap<String, Drawable>()
+    private var maskBitmap: Bitmap? = null
+    private var maskRead = false
+    private val maskPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        xfermode = PorterDuffXfermode(PorterDuff.Mode.DST_OUT)
+    }
+
     val hasCalendars: Boolean
         get() = filter.calendarPrefixByComponent.isNotEmpty() ||
             filter.calendarPrefixByPackage.isNotEmpty()
 
-    fun resolve(entry: AppEntry, systemIcon: Drawable, dayOfMonth: Int = LocalDate.now().dayOfMonth): Drawable {
-        mappedDrawable(entry, dayOfMonth)?.let { return it }
-        if (!filter.hasComposition) return systemIcon
-        return compose(entry.packageName, systemIcon) ?: systemIcon
-    }
+    fun isCalendar(entry: AppEntry): Boolean =
+        filter.isCalendar(entry.packageName, entry.activityName)
 
-    private fun mappedDrawable(entry: AppEntry, dayOfMonth: Int): Drawable? {
-        val prefix = filter.calendarPrefixByComponent[entry.componentKey]
-            ?: filter.calendarPrefixByPackage[entry.packageName]
-        if (prefix != null) {
-            for (name in AppFilter.calendarDrawableNames(prefix, dayOfMonth)) {
-                drawable(name)?.let { return it }
-            }
+    fun resolve(entry: AppEntry, systemIcon: Drawable, dayOfMonth: Int): Drawable {
+        for (name in filter.drawableNames(entry.packageName, entry.activityName, dayOfMonth)) {
+            drawable(name)?.let { return it }
         }
-        val name = filter.byComponent[entry.componentKey] ?: filter.byPackage[entry.packageName]
-        return name?.let { drawable(it) }
+        if (!filter.hasComposition) return systemIcon
+        return compose(entry.packageName, systemIcon)
     }
 
     private fun drawable(name: String): Drawable? {
-        drawableCache[name]?.let { cached ->
-            return cached.constantState?.newDrawable(packResources)?.mutate() ?: cached
-        }
+        drawableCache[name]?.let { return it }
         val drawableId = packResources.getIdentifier(name, "drawable", packageName)
         val id = if (drawableId != 0) drawableId
         else packResources.getIdentifier(name, "mipmap", packageName)
@@ -183,11 +191,23 @@ class LoadedIconPack(
         } catch (e: Exception) {
             null
         } ?: return null
-        drawableCache[name] = loaded
-        return loaded.constantState?.newDrawable(packResources)?.mutate() ?: loaded
+        return bounded(loaded).also { drawableCache[name] = it }
     }
 
-    private fun compose(packageName: String, systemIcon: Drawable): Drawable? {
+    /** A pack may ship artwork of any size; an oversized one is kept at icon size. */
+    private fun bounded(drawable: Drawable): Drawable {
+        if (drawable.intrinsicWidth <= MAX_PX && drawable.intrinsicHeight <= MAX_PX) return drawable
+        val bitmap = Bitmap.createBitmap(ICON_PX, ICON_PX, Bitmap.Config.ARGB_8888)
+        drawFull(drawable, Canvas(bitmap), ICON_PX)
+        return BitmapDrawable(hostResources, bitmap)
+    }
+
+    /**
+     * An app the pack does not name: back, then the system icon scaled and cut by
+     * the mask, then the overlay. The mask cuts the icon ONLY (its own layer) —
+     * punched through the whole canvas it would also eat a back larger than its hole.
+     */
+    private fun compose(packageName: String, systemIcon: Drawable): Drawable {
         val size = ICON_PX
         val bitmap = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
         val canvas = Canvas(bitmap)
@@ -195,24 +215,31 @@ class LoadedIconPack(
             val index = (packageName.hashCode() and Int.MAX_VALUE) % filter.iconBacks.size
             drawable(filter.iconBacks[index])?.let { drawFull(it, canvas, size) }
         }
-        val icon = systemIcon.constantState?.newDrawable()?.mutate() ?: systemIcon.mutate()
+        val mask = mask()
+        val layer = if (mask != null) {
+            canvas.saveLayer(0f, 0f, size.toFloat(), size.toFloat(), null)
+        } else -1
         val scaled = (size * filter.scale).toInt().coerceIn(1, size)
         val inset = (size - scaled) / 2
-        icon.setBounds(inset, inset, inset + scaled, inset + scaled)
-        icon.draw(canvas)
-        filter.iconMask?.let { name ->
-            drawable(name)?.let { mask ->
-                val maskBitmap = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
-                drawFull(mask, Canvas(maskBitmap), size)
-                val paint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
-                    xfermode = PorterDuffXfermode(PorterDuff.Mode.DST_OUT)
-                }
-                canvas.drawBitmap(maskBitmap, 0f, 0f, paint)
-                maskBitmap.recycle()
-            }
+        systemIcon.setBounds(inset, inset, inset + scaled, inset + scaled)
+        systemIcon.draw(canvas)
+        if (mask != null) {
+            canvas.drawBitmap(mask, 0f, 0f, maskPaint)
+            canvas.restoreToCount(layer)
         }
         filter.iconUpon?.let { name -> drawable(name)?.let { drawFull(it, canvas, size) } }
         return BitmapDrawable(hostResources, bitmap)
+    }
+
+    private fun mask(): Bitmap? {
+        if (!maskRead) {
+            maskRead = true
+            maskBitmap = filter.iconMask?.let { drawable(it) }?.let { mask ->
+                Bitmap.createBitmap(ICON_PX, ICON_PX, Bitmap.Config.ARGB_8888)
+                    .also { drawFull(mask, Canvas(it), ICON_PX) }
+            }
+        }
+        return maskBitmap
     }
 
     private fun drawFull(drawable: Drawable, canvas: Canvas, size: Int) {
@@ -221,6 +248,8 @@ class LoadedIconPack(
     }
 
     companion object {
+        /** Largest icon on the home is 54 dp: 192 px covers it up to 3.5x density. */
         private const val ICON_PX = 192
+        private const val MAX_PX = 512
     }
 }
