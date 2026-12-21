@@ -1,5 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
+    <string-array name="release_notes_1_34_0">
+        <item>🎨 Packs d’icônes : Réglages → Apparence → Pack d’icônes liste les packs installés sur le téléphone (le format habituel Nova / ADW) et en applique un partout — suggestions, recherche, tiroirs</item>
+        <item>📅 Une application d’agenda affiche la date du jour quand le pack le prévoit ; les applications que le pack ne connaît pas gardent leur icône, habillée au style du pack</item>
+    </string-array>
+
     <string-array name="release_notes_1_33_1">
         <item>🪶 L’application est 21 % plus légère à télécharger (1,6 Mo au lieu de 2,1 Mo). Rien n’a été retiré : mêmes fonctions, même qualité</item>
     </string-array>

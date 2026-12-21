@@ -14,8 +14,8 @@ android {
         applicationId = "fr.arichard.lastlauncher"
         minSdk = 26
         targetSdk = 34
-        versionCode = 56
-        versionName = "1.33.1"
+        versionCode = 57
+        versionName = "1.34.0"
     }
 
     // Optional release signing: reads keystore.properties at the repo root when present.

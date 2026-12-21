@@ -16,7 +16,7 @@ ending the conversation — that's the whole point of the file.
 A one-page Android launcher (single Kotlin module, no third-party runtime
 deps) that predicts the user's next app from on-device usage patterns and
 puts three guesses under the thumb. Built conversationally over ~3 months
-(first commit 2026-07-11), currently at **v1.33.1**. Owner tests
+(first commit 2026-07-11), currently at **v1.34.0**. Owner tests
 on a **Pixel 8 Pro, English system language**. The dev machine has an API 34
 emulator (see `CLAUDE.md` → Environment) for flows that can be scripted; touch
 feel and anything Pixel-specific still needs the owner's confirmation in a
@@ -339,7 +339,7 @@ later message.
   shows once precise location is granted (location services must be ON too),
   and that `bt:` tokens appear in Insights' "trigger" line on a connect.
 
-- **Icon packs (unreleased)**: Settings → Appearance picks an installed
+- **Icon packs (v1.34.0, pre-release 2026-12-21)**: Settings → Appearance picks an installed
   ADW/Nova/GO-style pack. Contributed as a pull request (the repo's first), then
   reworked locally before landing. `AppFilter` parses `appfilter.xml` and owns the
   lookup order (`Parsed.drawableNames`, unit-tested); `AppRepository` owns the
@@ -356,13 +356,13 @@ later message.
   never retried on resume. Calendar icons rebuild when the day moves
   (`DATE_CHANGED` + a check on resume), those apps only.
 
-## Current state (as of v1.33.1)
+## Current state (as of v1.34.0)
 
 - **Toolchain**: JDK 25 (Temurin, `C:/dev/tools/jdk-25`, user `JAVA_HOME`) /
   Gradle 9.5.1 / AGP 8.13.2 / Kotlin 2.2.21. App still targets Java 17
   bytecode. Do not bump Gradle past 9.5.x or Kotlin past 2.2.x without also
   moving AGP — see `CLAUDE.md` for exactly why both ceilings exist.
-- **APK size**: 1,638,590 bytes at v1.33.1 (was 2,072,004 at v1.33.0), back
+- **APK size**: 1,647,478 bytes at v1.34.0 with icon packs; 1,638,590 at v1.33.1 (was 2,072,004 at v1.33.0), back
   under the 2 MB ceiling (rule #1 in `CLAUDE.md`: no third-party runtime deps,
   by design). The 21 % came from packaging only (`app/build.gradle.kts`, "APK
   diet" comment): `localeFilters` en + fr dropped the ~80 other translations

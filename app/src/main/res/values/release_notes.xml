@@ -1,6 +1,11 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <!-- One array per release; register it in update/ReleaseNotes.kt. Keep EN and FR in sync. -->
+    <string-array name="release_notes_1_34_0">
+        <item>🎨 Icon packs: Settings → Appearance → Icon pack lists the packs installed on your phone (the usual Nova / ADW format) and applies one everywhere — suggestions, search, drawers</item>
+        <item>📅 A calendar app shows today’s date when the pack provides it; apps the pack does not know keep their own icon, dressed in the pack’s style</item>
+    </string-array>
+
     <string-array name="release_notes_1_33_1">
         <item>🪶 The app is 21 % lighter to download (1.6 MB instead of 2.1 MB). Nothing was removed: same features, same quality</item>
     </string-array>
