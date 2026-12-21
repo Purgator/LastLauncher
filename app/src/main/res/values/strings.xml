@@ -144,6 +144,10 @@
     <string name="pref_icon_pack">Icon pack</string>
     <string name="pref_icon_pack_none">System icons</string>
     <string name="pref_icon_pack_missing">Pack not installed, using system icons</string>
+    <string name="pref_icon_pack_applying">%1$s — applying…</string>
+    <string name="pref_icon_pack_applied">%1$s — %2$d of %3$d apps have an icon from this pack</string>
+    <string name="pref_icon_pack_no_match">%1$s — this pack has no icon for your apps</string>
+    <string name="pref_icon_pack_unreadable">%1$s — this pack could not be read, system icons are used</string>
     <string name="pref_icon_pack_empty">No icon pack is installed</string>
     <string name="pref_dim">Wallpaper dimming</string>
     <string name="pref_animations">Animations</string>

@@ -824,9 +824,18 @@ class SettingsActivity : AppCompatActivity(),
             }
         }
 
+        // The pack is applied off-thread: the summary follows the repo.
+        private val repoListener: () -> Unit = { if (isAdded) refreshIconPackSummary() }
+
         override fun onResume() {
             super.onResume()
+            repo.addListener(repoListener)
             refreshIconPackSummary()
+        }
+
+        override fun onPause() {
+            repo.removeListener(repoListener)
+            super.onPause()
         }
 
         override fun onDestroy() {
@@ -834,6 +843,7 @@ class SettingsActivity : AppCompatActivity(),
             super.onDestroy()
         }
 
+        /** Which pack is chosen AND what it did: "Name — 42 of 180 apps themed". */
         private fun refreshIconPackSummary() {
             val pref = findPreference<Preference>(Prefs.KEY_ICON_PACK) ?: return
             val pkg = prefs.iconPackPackage
@@ -841,12 +851,23 @@ class SettingsActivity : AppCompatActivity(),
                 pref.summary = getString(R.string.pref_icon_pack_none)
                 return
             }
+            val appRepo = repo
             val appContext = requireContext().applicationContext
             executor.execute {
                 val label = fr.arichard.lastlauncher.apps.IconPacks.labelOf(appContext, pkg)
                 activity?.runOnUiThread {
                     if (!isAdded) return@runOnUiThread
-                    pref.summary = label ?: getString(R.string.pref_icon_pack_missing)
+                    val status = appRepo.iconPackStatus?.takeIf { it.packageName == pkg }
+                    pref.summary = when {
+                        label == null -> getString(R.string.pref_icon_pack_missing)
+                        status == null -> getString(R.string.pref_icon_pack_applying, label)
+                        !status.loaded -> getString(R.string.pref_icon_pack_unreadable, label)
+                        status.themed == 0 && !status.dressesOthers ->
+                            getString(R.string.pref_icon_pack_no_match, label)
+                        else -> getString(
+                            R.string.pref_icon_pack_applied, label, status.themed, status.total
+                        )
+                    }
                 }
             }
         }

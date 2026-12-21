@@ -44,6 +44,27 @@ class AppRepository(private val context: Context) {
     /** Day of month the calendar icons were built for. */
     private var loadedDay: Int = 0
 
+    /**
+     * What the chosen pack did, for the settings summary: without it a pack that
+     * cannot be read, or that names none of the installed apps, looks exactly like
+     * a pack that was never applied.
+     */
+    data class IconPackStatus(
+        val packageName: String,
+        /** False when the pack is not installed or its filter could not be read. */
+        val loaded: Boolean,
+        /** Apps showing an icon of the pack itself (not a merely dressed system icon). */
+        val themed: Int,
+        val total: Int,
+        /** The pack dresses the apps it does not name (back / mask / overlay). */
+        val dressesOthers: Boolean,
+    )
+
+    /** Status of the applied pack; null with system icons or before the first load. */
+    @Volatile
+    var iconPackStatus: IconPackStatus? = null
+        private set
+
     fun addListener(listener: () -> Unit) = listeners.add(listener)
     fun removeListener(listener: () -> Unit) = listeners.remove(listener)
 
@@ -75,6 +96,7 @@ class AppRepository(private val context: Context) {
                 if (appliedPack == null || wanted == appliedPack) return@execute
                 applyPack(wanted)
                 rebuildIcons(apps)
+                updatePackStatus(apps)
                 notifyListeners()
             } catch (e: Exception) {
                 Log.w(TAG, "Icon pack sync failed", e)
@@ -128,6 +150,7 @@ class AppRepository(private val context: Context) {
                 if (!iconCache.containsKey(entry.componentKey)) loadIcon(entry)
             }
         }
+        updatePackStatus(list)
         notifyListeners()
     }
 
@@ -137,8 +160,25 @@ class AppRepository(private val context: Context) {
 
     private fun applyPack(wanted: String) {
         appliedPack = wanted
+        iconPackStatus = null
         loadedPack = IconPacks.load(context, wanted)
         loadedDay = LocalDate.now().dayOfMonth
+    }
+
+    /** Cheap after a rebuild: every drawable it asks for is in the pack's own cache. */
+    private fun updatePackStatus(list: List<AppEntry>) {
+        val wanted = appliedPack.orEmpty()
+        val pack = loadedPack
+        iconPackStatus = when {
+            wanted.isEmpty() -> null
+            pack == null -> IconPackStatus(wanted, loaded = false, themed = 0, total = list.size, dressesOthers = false)
+            else -> IconPackStatus(
+                wanted, loaded = true,
+                themed = list.count { pack.mapped(it, loadedDay) != null },
+                total = list.size,
+                dressesOthers = pack.filter.hasComposition,
+            )
+        }
     }
 
     /**

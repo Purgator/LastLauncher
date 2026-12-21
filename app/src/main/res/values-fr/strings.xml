@@ -144,6 +144,10 @@
     <string name="pref_icon_pack">Pack d’icônes</string>
     <string name="pref_icon_pack_none">Icônes système</string>
     <string name="pref_icon_pack_missing">Pack absent, icônes système utilisées</string>
+    <string name="pref_icon_pack_applying">%1$s — application en cours…</string>
+    <string name="pref_icon_pack_applied">%1$s — %2$d applications sur %3$d ont une icône de ce pack</string>
+    <string name="pref_icon_pack_no_match">%1$s — ce pack n’a d’icône pour aucune de vos applications</string>
+    <string name="pref_icon_pack_unreadable">%1$s — ce pack n’a pas pu être lu, icônes système utilisées</string>
     <string name="pref_icon_pack_empty">Aucun pack d’icônes n’est installé</string>
     <string name="pref_dim">Assombrissement du fond d’écran</string>
     <string name="pref_animations">Animations</string>

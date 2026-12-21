@@ -27,6 +27,19 @@
         android:textSize="16sp"
         tools:text="Signal" />
 
+    <!-- Single-choice dialogs: marks the current choice (the CheckBox is hidden there). -->
+    <TextView
+        android:id="@+id/choiceMark"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_marginStart="12dp"
+        android:importantForAccessibility="no"
+        android:text="✓"
+        android:textSize="20sp"
+        android:textStyle="bold"
+        android:visibility="gone"
+        tools:ignore="HardcodedText" />
+
     <CheckBox
         android:id="@+id/choiceCheck"
         android:layout_width="wrap_content"
