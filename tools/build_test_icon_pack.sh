@@ -1,6 +1,9 @@
 #!/usr/bin/env bash
 # Builds a tiny ADW-style icon pack used to verify launcher theming on a device
 # or emulator. Output: tools/test-icon-pack/build/test-icon-pack.apk
+#
+# Real packs ship appfilter.xml in assets/, in res/xml/, or both — two different
+# readers in IconPacks. FILTER_IN=assets (default) | xml | both picks the layout.
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
@@ -27,6 +30,7 @@ KEYTOOL="keytool"
 PYTHON="python3"
 python3 -c "" >/dev/null 2>&1 || PYTHON="python"        # Windows: python3 may be a store stub
 
+FILTER_IN="${FILTER_IN:-assets}"
 KEYSTORE="$ROOT/tools/test-icon-pack/debug.keystore"
 rm -rf "$OUT"
 mkdir -p "$OUT/compiled" "$OUT/apk" "$OUT/res/drawable"
@@ -68,6 +72,13 @@ for day in range(1, 32):
     write_png(os.path.join(out, f"calendar_{day}.png"), 192, circle(192, (0, 80 + day * 5, 255, 255)))
 PY
 
+ASSETS=()
+if [ "$FILTER_IN" != "assets" ]; then
+  mkdir -p "$OUT/res/xml"
+  cp "$SRC/assets/appfilter.xml" "$OUT/res/xml/appfilter.xml"
+fi
+[ "$FILTER_IN" != "xml" ] && ASSETS=(-A "$SRC/assets")
+
 "$AAPT2" compile --dir "$OUT/res" -o "$OUT/compiled"
 "$AAPT2" link \
   -o "$OUT/apk/unsigned.apk" \
@@ -75,7 +86,7 @@ PY
   --manifest "$SRC/AndroidManifest.xml" \
   --min-sdk-version 26 \
   --target-sdk-version 34 \
-  -A "$SRC/assets" \
+  "${ASSETS[@]}" \
   "$OUT/compiled"/*.flat
 
 "$ZIPALIGN" -f 4 "$OUT/apk/unsigned.apk" "$OUT/apk/aligned.apk"

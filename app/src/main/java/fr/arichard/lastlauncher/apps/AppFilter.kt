@@ -24,6 +24,12 @@ object AppFilter {
         val hasComposition: Boolean
             get() = iconBacks.isNotEmpty() || iconMask != null || iconUpon != null
 
+        /** Nothing usable was read: no mapping, no calendar, no composition layer. */
+        val isEmpty: Boolean
+            get() = byComponent.isEmpty() && byPackage.isEmpty() &&
+                calendarPrefixByComponent.isEmpty() && calendarPrefixByPackage.isEmpty() &&
+                !hasComposition
+
         fun isCalendar(packageName: String, activityName: String): Boolean =
             calendarPrefix(packageName, activityName) != null
 
@@ -49,13 +55,37 @@ object AppFilter {
                 ?: calendarPrefixByPackage[packageName]
     }
 
+    /**
+     * One forward scan, deliberately not a regex over the whole text: on Android
+     * `Regex.findAll` builds a new matcher per match and each one copies the input,
+     * which is quadratic — a real pack's filter (20 000 items, 3 MB) took minutes
+     * and the pack looked like it had never been applied. Tolerant on purpose:
+     * packs ship filters a strict XML parser refuses.
+     */
     fun parse(xml: String): Parsed {
         val builder = Builder()
-        val cleaned = xml.replace(COMMENT, "")
-        for (match in TAG.findAll(cleaned)) {
-            val tag = match.groupValues[1].lowercase()
-            val attrs = attrsOf(match.groupValues[2])
-            builder.accept(tag, attrs)
+        val length = xml.length
+        var i = 0
+        while (true) {
+            val open = xml.indexOf('<', i)
+            if (open < 0) break
+            if (xml.startsWith("<!--", open)) {
+                val end = xml.indexOf("-->", open + 4)
+                if (end < 0) break
+                i = end + 3
+                continue
+            }
+            var nameEnd = open + 1
+            while (nameEnd < length && xml[nameEnd].isLetter()) nameEnd++
+            val tag = xml.substring(open + 1, nameEnd).lowercase()
+            if (tag !in TAGS) {
+                i = open + 1
+                continue
+            }
+            val close = xml.indexOf('>', nameEnd)
+            if (close < 0) break
+            builder.accept(tag, attrsOf(xml.substring(nameEnd, close)))
+            i = close + 1
         }
         return builder.build()
     }
@@ -159,17 +189,16 @@ object AppFilter {
 
     private fun attrsOf(raw: String): Map<String, String> {
         val out = LinkedHashMap<String, String>()
-        for (match in ATTR.findAll(raw)) {
+        val matcher = ATTR.matcher(raw)
+        while (matcher.find()) {
             // Group 2 = a "double-quoted" value, group 3 = a 'single-quoted' one.
-            out[match.groupValues[1]] = match.groups[2]?.value ?: match.groupValues[3]
+            out[matcher.group(1) ?: continue] = matcher.group(2) ?: matcher.group(3) ?: ""
         }
         return out
     }
 
-    private val COMMENT = Regex("<!--.*?-->", RegexOption.DOT_MATCHES_ALL)
-    private val TAG = Regex(
-        """<(item|calendar|iconback|iconmask|iconupon|scale)\b([^>]*)/?>""",
-        setOf(RegexOption.IGNORE_CASE),
+    private val TAGS = setOf("item", "calendar", "iconback", "iconmask", "iconupon", "scale")
+    private val ATTR = java.util.regex.Pattern.compile(
+        """([A-Za-z_:][\w:.-]*)\s*=\s*(?:"([^"]*)"|'([^']*)')"""
     )
-    private val ATTR = Regex("""([A-Za-z_:][\w:.-]*)\s*=\s*(?:"([^"]*)"|'([^']*)')""")
 }

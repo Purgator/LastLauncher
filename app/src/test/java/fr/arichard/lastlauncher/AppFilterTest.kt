@@ -106,6 +106,31 @@ class AppFilterTest {
     }
 
     @Test
+    fun aFilterWithNothingUsableIsEmpty() {
+        assertTrue(AppFilter.parse("<resources><!-- <item component='a/b' drawable='c'/> --></resources>").isEmpty)
+        assertTrue(AppFilter.parse("not xml at all").isEmpty)
+        assertFalse(AppFilter.parse("<resources><iconback img1='back'/></resources>").isEmpty)
+        assertFalse(AppFilter.parse("<resources><calendar component='a.b' prefix='cal_'/></resources>").isEmpty)
+    }
+
+    @Test
+    fun scansAPackSizedFilterWithCommentsAndOddMarkup() {
+        val xml = buildString {
+            append("<?xml version=\"1.0\" encoding=\"utf-8\"?>\n<resources>\n<items>ignored</items>\n")
+            for (i in 0 until 20_000) {
+                append("  <!-- App $i <item component=\"dead$i/x\" drawable=\"dead\"/> -->\n")
+                append("  <ITEM\n    component=\"ComponentInfo{com.v$i/com.v$i.Main}\"\n    drawable=\"icon_$i\"></ITEM>\n")
+            }
+            append("<scale factor=\"0.8\"/>\n<!-- unterminated")
+        }
+        val parsed = AppFilter.parse(xml)
+        assertEquals(20_000, parsed.byComponent.size)
+        assertEquals("icon_19999", parsed.byComponent["com.v19999/com.v19999.Main"])
+        assertTrue(parsed.byPackage.isEmpty())
+        assertEquals(0.8f, parsed.scale, 0.0001f)
+    }
+
+    @Test
     fun readsSingleQuotedAttributes() {
         val parsed = AppFilter.parse(
             "<resources><item component='ComponentInfo{com.foo/com.foo.Main}' drawable='foo'/></resources>"

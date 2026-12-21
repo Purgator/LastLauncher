@@ -76,7 +76,9 @@ object IconPacks {
             LoadedIconPack(packageName, parsed, res, context.resources)
         } catch (e: PackageManager.NameNotFoundException) {
             null // not installed (any more): expected, system icons until it returns
-        } catch (e: Exception) {
+        } catch (e: Throwable) {
+            // Throwable: a pack is someone else's file — a regex stack overflow or an
+            // out-of-memory on a huge filter must not kill the repo executor.
             Log.w(TAG, "Could not load icon pack $packageName", e)
             null
         }
@@ -107,14 +109,22 @@ object IconPacks {
         false
     }
 
+    /**
+     * assets/appfilter.xml first, res/xml/appfilter.xml when the asset is absent
+     * OR yields nothing (a stub, an encoding the text reader cannot follow).
+     */
     private fun readFilter(res: Resources, packageName: String): AppFilter.Parsed? {
-        readAssets(res)?.let { return it }
-        return readXmlResource(res, packageName)
+        val fromAssets = readAssets(res)
+        if (fromAssets != null && !fromAssets.isEmpty) return fromAssets
+        return readXmlResource(res, packageName)?.takeUnless { it.isEmpty } ?: fromAssets
     }
 
     private fun readAssets(res: Resources): AppFilter.Parsed? = try {
         res.assets.open("appfilter.xml").bufferedReader().use { AppFilter.parse(it.readText()) }
-    } catch (e: Exception) {
+    } catch (e: java.io.IOException) {
+        null // no such asset
+    } catch (e: Throwable) {
+        Log.w(TAG, "Unreadable assets/appfilter.xml", e)
         null
     }
 
@@ -124,7 +134,7 @@ object IconPacks {
         val parser = res.getXml(id)
         return try {
             parseXml(parser)
-        } catch (e: Exception) {
+        } catch (e: Throwable) {
             Log.w(TAG, "Bad appfilter.xml in $packageName", e)
             null
         } finally {
@@ -173,11 +183,17 @@ class LoadedIconPack(
         filter.isCalendar(entry.packageName, entry.activityName)
 
     fun resolve(entry: AppEntry, systemIcon: Drawable, dayOfMonth: Int): Drawable {
+        mapped(entry, dayOfMonth)?.let { return it }
+        if (!filter.hasComposition) return systemIcon
+        return compose(entry.packageName, systemIcon)
+    }
+
+    /** The pack's own drawable for [entry], or null when the pack does not name it. */
+    fun mapped(entry: AppEntry, dayOfMonth: Int): Drawable? {
         for (name in filter.drawableNames(entry.packageName, entry.activityName, dayOfMonth)) {
             drawable(name)?.let { return it }
         }
-        if (!filter.hasComposition) return systemIcon
-        return compose(entry.packageName, systemIcon)
+        return null
     }
 
     private fun drawable(name: String): Drawable? {
@@ -188,7 +204,7 @@ class LoadedIconPack(
         if (id == 0) return null
         val loaded = try {
             packResources.getDrawable(id, null)
-        } catch (e: Exception) {
+        } catch (e: Throwable) { // incl. out-of-memory on one absurd image: skip that icon
             null
         } ?: return null
         return bounded(loaded).also { drawableCache[name] = it }
