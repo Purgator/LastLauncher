@@ -12,6 +12,7 @@ class Prefs(context: Context) {
     private val sp = PreferenceManager.getDefaultSharedPreferences(context)
 
     val keyboardAlways: Boolean get() = sp.getBoolean(KEY_KEYBOARD_ALWAYS, true)
+    val landscapeMode: Boolean get() = sp.getBoolean(KEY_LANDSCAPE_MODE, false)
     val predictions: Boolean get() = sp.getBoolean(KEY_PREDICTIONS, true)
     val btSignal: Boolean get() = sp.getBoolean(KEY_BT_SIGNAL, true)
 
@@ -448,6 +449,7 @@ class Prefs(context: Context) {
 
     companion object {
         const val KEY_KEYBOARD_ALWAYS = "keyboard_always"
+        const val KEY_LANDSCAPE_MODE = "landscape_mode"
         const val KEY_PREDICTIONS = "predictions"
         const val KEY_BT_SIGNAL = "bt_signal"
         const val KEY_SSID_SIGNAL = "ssid_signal"

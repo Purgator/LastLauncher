@@ -10,6 +10,11 @@
         android:summary="@string/pref_keyboard_always_summary"
         android:defaultValue="true" />
     <SwitchPreferenceCompat
+        android:key="landscape_mode"
+        android:title="@string/pref_landscape_mode"
+        android:summary="@string/pref_landscape_mode_summary"
+        android:defaultValue="false" />
+    <SwitchPreferenceCompat
         android:key="haptics"
         android:title="@string/pref_haptics"
         android:summary="@string/pref_haptics_summary"

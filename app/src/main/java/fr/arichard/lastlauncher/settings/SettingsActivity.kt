@@ -3,6 +3,7 @@ package fr.arichard.lastlauncher.settings
 import android.app.role.RoleManager
 import android.content.Context
 import android.content.Intent
+import android.content.SharedPreferences
 import android.os.Build
 import android.os.Bundle
 import android.provider.Settings
@@ -17,6 +18,7 @@ import androidx.preference.ListPreference
 import androidx.preference.Preference
 import androidx.preference.PreferenceCategory
 import androidx.preference.PreferenceFragmentCompat
+import androidx.preference.PreferenceManager
 import androidx.preference.SwitchPreferenceCompat
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import fr.arichard.lastlauncher.BuildConfig
@@ -43,14 +45,36 @@ import java.util.concurrent.Executors
 class SettingsActivity : AppCompatActivity(),
     PreferenceFragmentCompat.OnPreferenceStartFragmentCallback {
 
+    private val sharedPreferences by lazy { PreferenceManager.getDefaultSharedPreferences(this) }
+    private val landscapePreferenceListener =
+        SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
+            if (key == Prefs.KEY_LANDSCAPE_MODE) LandscapeMode.apply(this)
+        }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        LandscapeMode.apply(this)
         if (savedInstanceState == null) {
             val fragment = fragmentForScreen(intent.getStringExtra(EXTRA_SCREEN))
             supportFragmentManager.beginTransaction()
                 .replace(android.R.id.content, fragment)
                 .commit()
         }
+    }
+
+    override fun onStart() {
+        super.onStart()
+        sharedPreferences.registerOnSharedPreferenceChangeListener(landscapePreferenceListener)
+    }
+
+    override fun onStop() {
+        sharedPreferences.unregisterOnSharedPreferenceChangeListener(landscapePreferenceListener)
+        super.onStop()
+    }
+
+    override fun onResume() {
+        super.onResume()
+        LandscapeMode.apply(this)
     }
 
     override fun onPreferenceStartFragment(

@@ -50,6 +50,7 @@ import fr.arichard.lastlauncher.predict.Calibration
 import fr.arichard.lastlauncher.predict.ContextSignals
 import fr.arichard.lastlauncher.predict.PredictionEngine
 import fr.arichard.lastlauncher.settings.InsightsActivity
+import fr.arichard.lastlauncher.settings.LandscapeMode
 import fr.arichard.lastlauncher.settings.Prefs
 import fr.arichard.lastlauncher.settings.SettingsActivity
 import fr.arichard.lastlauncher.ui.AppAdapter
@@ -81,6 +82,7 @@ class MainActivity : AppCompatActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        LandscapeMode.apply(this)
         WindowCompat.setDecorFitsSystemWindows(window, false)
         binding = ActivityMainBinding.inflate(layoutInflater)
         setContentView(binding.root)
@@ -183,6 +185,7 @@ class MainActivity : AppCompatActivity() {
 
     override fun onResume() {
         super.onResume()
+        LandscapeMode.apply(this)
         applyAppearance()
         repo.syncIconPack()
         repo.refreshCalendarIcons()

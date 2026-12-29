@@ -19,6 +19,7 @@ class InsightsActivity : AppCompatActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        LandscapeMode.apply(this)
         val binding = ActivityInsightsBinding.inflate(layoutInflater)
         setContentView(binding.root)
         title = getString(R.string.pref_insights)
@@ -46,6 +47,11 @@ class InsightsActivity : AppCompatActivity() {
                 refresh()
             }
         }
+    }
+
+    override fun onResume() {
+        super.onResume()
+        LandscapeMode.apply(this)
     }
 
     /** The walk-forward replay's scoreboard (roadmap Tier 0.1). */

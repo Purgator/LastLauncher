@@ -16,7 +16,7 @@ ending the conversation — that's the whole point of the file.
 A one-page Android launcher (single Kotlin module, no third-party runtime
 deps) that predicts the user's next app from on-device usage patterns and
 puts three guesses under the thumb. Built conversationally over ~3 months
-(first commit 2026-07-11), currently at **v1.34.1**. Owner tests
+(first commit 2026-07-11), currently at **v1.35.0**. Owner tests
 on a **Pixel 8 Pro, English system language**. The dev machine has an API 34
 emulator (see `CLAUDE.md` → Environment) for flows that can be scripted; touch
 feel and anything Pixel-specific still needs the owner's confirmation in a
@@ -371,7 +371,13 @@ later message.
   scrolled into view), and the asset reader falls back to `res/xml` when the
   asset yields nothing. Not yet confirmed on the phone with the two real packs.
 
-## Current state (as of v1.34.1)
+- **Portrait-first rotation (v1.35.0 dev prerelease)**: portrait is enforced by
+  default across the home, settings, and Insights activities. Settings → General
+  can allow system-controlled rotation; changing the preference or importing a
+  backup applies it immediately. Landscape is currently opt-in but not specially
+  adapted yet.
+
+## Current state (as of v1.35.0)
 
 - **Toolchain**: JDK 25 (Temurin, `C:/dev/tools/jdk-25`, user `JAVA_HOME`) /
   Gradle 9.5.1 / AGP 8.13.2 / Kotlin 2.2.21. App still targets Java 17

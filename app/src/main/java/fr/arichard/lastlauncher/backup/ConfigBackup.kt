@@ -33,6 +33,7 @@ object ConfigBackup {
     /** Preference keys carried over as-is; see the class doc for what's excluded and why. */
     val PORTABLE_KEYS: Set<String> = setOf(
         Prefs.KEY_KEYBOARD_ALWAYS, Prefs.KEY_DOUBLE_TAP_LOCK, Prefs.KEY_SWIPE_DOWN,
+        Prefs.KEY_LANDSCAPE_MODE,
         Prefs.KEY_GESTURE_HINTS, Prefs.KEY_HAPTICS,
         Prefs.KEY_GESTURE_LR_1, Prefs.KEY_GESTURE_LR_2, Prefs.KEY_GESTURE_RL_1, Prefs.KEY_GESTURE_RL_2,
         Prefs.KEY_GESTURE_MODE, Prefs.KEY_DRAWN_GESTURES,

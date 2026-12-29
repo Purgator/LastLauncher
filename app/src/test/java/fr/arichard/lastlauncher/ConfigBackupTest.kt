@@ -43,6 +43,17 @@ class ConfigBackupTest {
     }
 
     @Test
+    fun `given landscape mode values when exported and restored then values are retained`() {
+        for (enabled in listOf(false, true)) {
+            val payload = ConfigBackup.buildPayload(
+                mapOf(Prefs.KEY_LANDSCAPE_MODE to enabled), emptyList(), "1.35.0",
+            )
+            val result = ConfigBackup.resolveImport(payload.prefs, emptyList(), emptyMap())
+            assertEquals(enabled, result.applied[Prefs.KEY_LANDSCAPE_MODE])
+        }
+    }
+
+    @Test
     fun resolveImportRemapsCalendarExclusionsByName() {
         val result = ConfigBackup.resolveImport(
             emptyMap(),

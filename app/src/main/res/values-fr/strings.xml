@@ -78,6 +78,8 @@
     <string name="pref_default_launcher_summary">Faire de LastLauncher votre écran d’accueil</string>
     <string name="pref_keyboard_always">Clavier toujours prêt</string>
     <string name="pref_keyboard_always_summary">Ouvre le clavier sur l’écran d’accueil pour taper immédiatement. Désactivé : glissez vers le haut pour chercher.</string>
+    <string name="pref_landscape_mode">Autoriser le mode paysage</string>
+    <string name="pref_landscape_mode_summary">Permet à LastLauncher de pivoter quand vous tournez le téléphone ; l’affichage paysage n’est pas encore spécifiquement adapté.</string>
     <string name="pref_haptics">Retour haptique</string>
     <string name="pref_haptics_summary">Légère vibration aux lancements et gestes</string>
     <string name="cat_backup">Sauvegarde et restauration</string>
