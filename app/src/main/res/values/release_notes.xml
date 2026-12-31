@@ -1,6 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <!-- One array per release; register it in update/ReleaseNotes.kt. Keep EN and FR in sync. -->
+    <string-array name="release_notes_1_35_1">
+        <item>✍️ Drawn gestures opening a drawer now open it on the side of the screen with the most pixels drawn</item>
+    </string-array>
+
     <string-array name="release_notes_1_35_0">
         <item>📱 New General setting: keep LastLauncher in portrait by default or allow rotation into landscape; the landscape layout is not specially adapted yet</item>
         <item>🔄 To receive this prerelease, enable Settings → Updates → Early versions</item>

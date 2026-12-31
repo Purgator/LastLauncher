@@ -1,5 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
+    <string-array name="release_notes_1_35_1">
+        <item>✍️ Les gestes dessinés qui ouvrent un tiroir l’ouvrent désormais du côté de l’écran où le plus de pixels ont été tracés</item>
+    </string-array>
+
     <string-array name="release_notes_1_35_0">
         <item>📱 Nouveau réglage Général : LastLauncher reste en portrait par défaut, ou pivote en paysage si vous l’autorisez ; l’affichage paysage n’est pas encore spécifiquement adapté</item>
         <item>🔄 Pour recevoir cette préversion, activez Paramètres → Mises à jour → Versions en avant-première</item>
