@@ -1,0 +1,112 @@
+name: Release
+
+on:
+  release:
+    types: [published]
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Set up Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+          cache: gradle
+
+      - name: Prepare signing files
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          ANDROID_STORE_PASSWORD: ${{ secrets.ANDROID_STORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          python3 - <<'PY'
+          import base64
+          import os
+          from pathlib import Path
+
+          def escape_property(value):
+              escaped = []
+              for index, char in enumerate(value):
+                  code = ord(char)
+                  if char == "\\":
+                      escaped.append("\\\\")
+                  elif char == "\t":
+                      escaped.append("\\t")
+                  elif char == "\n":
+                      escaped.append("\\n")
+                  elif char == "\r":
+                      escaped.append("\\r")
+                  elif char == "\f":
+                      escaped.append("\\f")
+                  elif char in "=:#!" or (char == " " and index == 0):
+                      escaped.append("\\" + char)
+                  elif code < 0x20 or code > 0x7e:
+                      encoded = char.encode("utf-16-be")
+                      escaped.extend(
+                          "\\u{:04x}".format(int.from_bytes(encoded[i:i + 2], "big"))
+                          for i in range(0, len(encoded), 2)
+                      )
+                  else:
+                      escaped.append(char)
+              return "".join(escaped)
+
+          keystore = Path("release.keystore")
+          keystore.write_bytes(base64.b64decode(os.environ["ANDROID_KEYSTORE_BASE64"], validate=True))
+          keystore.chmod(0o600)
+
+          properties = {
+              "storeFile": "release.keystore",
+              "storePassword": os.environ["ANDROID_STORE_PASSWORD"],
+              "keyAlias": os.environ["ANDROID_KEY_ALIAS"],
+              "keyPassword": os.environ["ANDROID_KEY_PASSWORD"],
+          }
+          Path("keystore.properties").write_text(
+              "".join(f"{key}={escape_property(value)}\n" for key, value in properties.items()),
+              encoding="ascii",
+          )
+          Path("keystore.properties").chmod(0o600)
+          PY
+
+      - name: Build signed release APK
+        run: ./gradlew --no-daemon assembleRelease
+
+      - name: Remove signing files
+        if: always()
+        run: rm -f release.keystore keystore.properties
+
+      - name: Name release asset
+        run: cp app/build/outputs/apk/release/app-release.apk LastLauncher.apk
+
+      - name: Upload release asset
+        uses: actions/upload-artifact@v4
+        with:
+          name: release-apk
+          path: LastLauncher.apk
+          if-no-files-found: error
+
+  publish:
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Download release asset
+        uses: actions/download-artifact@v4
+        with:
+          name: release-apk
+
+      - name: Publish GitHub release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release upload "$GITHUB_REF_NAME" LastLauncher.apk --clobber
