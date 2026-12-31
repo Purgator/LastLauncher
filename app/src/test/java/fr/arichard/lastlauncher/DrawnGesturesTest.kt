@@ -134,12 +134,52 @@ class DrawnGesturesTest {
     }
 
     @Test
-    fun drawerSideFollowsTheLastHorizontalStroke() {
-        assertEquals(-1, DrawnGestures.drawerSide("DR", liftedOnLeftHalf = false))
-        assertEquals(1, DrawnGestures.drawerSide("RDL", liftedOnLeftHalf = true))
-        assertEquals(1, DrawnGestures.drawerSide("LD", liftedOnLeftHalf = true))
-        assertEquals(-1, DrawnGestures.drawerSide("UD", liftedOnLeftHalf = true))
-        assertEquals(1, DrawnGestures.drawerSide("UD", liftedOnLeftHalf = false))
+    fun drawerSideFollowsTheHalfWithMostDrawnLength() {
+        val midX = 500f
+
+        // Entirely on one side.
+        val (lxs, lys) = path(100f, 100f, 100f, 400f, 300f, 400f)
+        assertEquals(-1, DrawnGestures.drawerSide(lxs, lys, lxs.size, midX))
+        val (rxs, rys) = path(900f, 100f, 900f, 400f, 700f, 400f)
+        assertEquals(1, DrawnGestures.drawerSide(rxs, rys, rxs.size, midX))
+
+        // Crosses the midline: 300 px on the left, 100 px on the right → left even though it ended right.
+        val (c1x, c1y) = path(200f, 200f, 600f, 200f)
+        assertEquals(-1, DrawnGestures.drawerSide(c1x, c1y, c1x.size, midX))
+
+        // Crosses the midline: 100 px on the left, 300 px on the right → right.
+        val (c2x, c2y) = path(400f, 200f, 800f, 200f)
+        assertEquals(1, DrawnGestures.drawerSide(c2x, c2y, c2x.size, midX))
+
+        // Sparse fast stroke on the right (500..950 = 450 px) outweighs dense left points (100..150 + 150..500 = 400 px).
+        val sparseX = floatArrayOf(100f, 110f, 120f, 130f, 140f, 150f, 500f, 950f)
+        val sparseY = floatArrayOf(100f, 100f, 100f, 100f, 100f, 100f, 100f, 100f)
+        assertEquals(1, DrawnGestures.drawerSide(sparseX, sparseY, sparseX.size, midX))
+
+        // Empty and single-point fallbacks.
+        assertEquals(-1, DrawnGestures.drawerSide(FloatArray(0), FloatArray(0), 0, midX))
+        assertEquals(-1, DrawnGestures.drawerSide(floatArrayOf(200f), floatArrayOf(0f), 1, midX))
+        assertEquals(1, DrawnGestures.drawerSide(floatArrayOf(800f), floatArrayOf(0f), 1, midX))
+
+        // Exact tie (500 px on each side) follows the last point.
+        assertEquals(
+            1,
+            DrawnGestures.drawerSide(
+                floatArrayOf(200f, 200f, 500f, 800f, 800f),
+                floatArrayOf(0f, 200f, 200f, 200f, 400f),
+                5,
+                midX,
+            ),
+        )
+        assertEquals(
+            -1,
+            DrawnGestures.drawerSide(
+                floatArrayOf(800f, 800f, 500f, 200f, 200f),
+                floatArrayOf(0f, 200f, 200f, 200f, 400f),
+                5,
+                midX,
+            ),
+        )
     }
 
     @Test

@@ -888,11 +888,9 @@ class MainActivity : AppCompatActivity() {
             // A lone stroke nobody bound keeps the built-in vertical swipes.
             return !(drawnOnly && strokes.size == 1)
         }
+        val side = trail.drawerSide()
         trail.finish(success = true, animate = prefs.animations)
-        runGesture(
-            GestureBinding.decode(encoded),
-            drawerSide = DrawnGestures.drawerSide(code, event.x < binding.root.width / 2f),
-        )
+        runGesture(GestureBinding.decode(encoded), drawerSide = side)
         return true
     }
 

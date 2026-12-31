@@ -126,6 +126,9 @@ class GestureTrailView @JvmOverloads constructor(
     fun recognize(): List<DrawnGestures.Stroke> =
         DrawnGestures.recognize(xs, ys, count, STEP_DP * density, MIN_STROKE_DP * density)
 
+    /** Which side (-1 left, 1 right) holds the most drawn path length. */
+    fun drawerSide(): Int = DrawnGestures.drawerSide(xs, ys, count, width / 2f)
+
     /**
      * Paints the trail, lit from recorded point [headStart] to the finger, with an
      * optional [caption] (accent-edged when [matched] — releasing now runs it).

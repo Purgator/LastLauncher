@@ -109,17 +109,25 @@ object DrawnGestures {
         code.isNotEmpty() && codes.any { it.startsWith(code) }
 
     /**
-     * Which side a drawer opened by the shape slides in from (-1 left, 1 right): it
-     * follows the shape's last horizontal stroke like a pull would (moving right drags
-     * it out of the left edge); a purely vertical shape takes the side the finger
-     * lifted on.
+     * Which side a drawer opened by the shape slides in from (-1 left, 1 right): the
+     * half of the screen with the most drawn path length. Each segment is assigned by
+     * its midpoint — fast, light, and close enough. Ties follow the last point.
      */
-    fun drawerSide(code: String, liftedOnLeftHalf: Boolean): Int =
-        when (code.lastOrNull { it == 'L' || it == 'R' }) {
-            'R' -> -1
-            'L' -> 1
-            else -> if (liftedOnLeftHalf) -1 else 1
+    fun drawerSide(xs: FloatArray, ys: FloatArray, count: Int, midX: Float): Int {
+        if (count <= 0) return -1
+        var left = 0f
+        var right = 0f
+        val twiceMid = midX * 2f
+        for (i in 1 until count) {
+            val len = hypot(xs[i] - xs[i - 1], ys[i] - ys[i - 1])
+            if (xs[i - 1] + xs[i] < twiceMid) left += len else right += len
         }
+        return when {
+            left > right -> -1
+            right > left -> 1
+            else -> if (xs[count - 1] < midX) -1 else 1
+        }
+    }
 
     /** Decodes the stored list (one `CODE=binding` per line), in the order saved. */
     fun decode(raw: String?): LinkedHashMap<String, String> {
